@@ -158,7 +158,6 @@ with tab_stopped:
         st.dataframe(
             display_stopped,
             column_order=[
-                "indication_profile_id",
                 "display_condition",
                 "display_sponsor_class",
                 "stopped_year",
@@ -170,7 +169,6 @@ with tab_stopped:
             hide_index=True,
             width="content",
             column_config={
-                "indication_profile_id": None,
                 "display_condition": st.column_config.TextColumn("Condition Group", width="medium"),
                 "display_sponsor_class": st.column_config.TextColumn(
                     "Sponsor Class", width="small"
@@ -286,7 +284,6 @@ with tab_results:
 
             class_summary_rows.append(
                 {
-                    "indication_profile_id": profile_id,
                     "sponsor_class": str(s_class).replace("_", " ").title(),
                     "total_evaluable_trials": n,
                     "evaluable_nct_ids": ", ".join(evaluable_ncts) if evaluable_ncts else None,
@@ -310,7 +307,6 @@ with tab_results:
         st.dataframe(
             class_summary_df,
             column_order=[
-                "indication_profile_id",
                 "sponsor_class",
                 "total_evaluable_trials",
                 "evaluable_nct_ids",
@@ -324,7 +320,6 @@ with tab_results:
             hide_index=True,
             width="content",
             column_config={
-                "indication_profile_id": None,
                 "sponsor_class": st.column_config.TextColumn("Sponsor Class", width="medium"),
                 "total_evaluable_trials": st.column_config.NumberColumn(
                     "Evaluable (n)", format="%d", help="Denominator: PCD >12 months ago"
@@ -376,7 +371,6 @@ with tab_results:
             st.dataframe(
                 ranked,
                 column_order=[
-                    "indication_profile_id",
                     "lead_sponsor",
                     "display_sponsor_class",
                     "total_evaluable_trials",
@@ -391,7 +385,6 @@ with tab_results:
                 hide_index=True,
                 width="content",
                 column_config={
-                    "indication_profile_id": None,
                     "lead_sponsor": st.column_config.TextColumn("Lead Sponsor", width="large"),
                     "display_sponsor_class": st.column_config.TextColumn("Class", width="small"),
                     "total_evaluable_trials": st.column_config.NumberColumn(
@@ -428,7 +421,6 @@ with tab_results:
                 st.dataframe(
                     unranked.sort_values("total_evaluable_trials", ascending=False),
                     column_order=[
-                        "indication_profile_id",
                         "lead_sponsor",
                         "display_sponsor_class",
                         "total_evaluable_trials",
@@ -443,7 +435,6 @@ with tab_results:
                     hide_index=True,
                     width="content",
                     column_config={
-                        "indication_profile_id": None,
                         "lead_sponsor": st.column_config.TextColumn("Lead Sponsor", width="large"),
                         "display_sponsor_class": st.column_config.TextColumn(
                             "Class", width="small"
