@@ -330,8 +330,8 @@ def test_flatten_study_stamps_profile_id() -> None:
     # base dict propagates to child entities (conditions, interventions, etc.)
     for entity_name, entity_rows in rows.items():
         for row in entity_rows:
-            assert row.get("indication_profile_id") == "parkinsons", (
-                f"Missing indication_profile_id on {entity_name} row"
+            assert "indication_profile_id" not in row, (
+                f"Unexpected indication_profile_id on {entity_name} row"
             )
 
 
@@ -378,15 +378,7 @@ def test_build_silver_dedup_key_uses_profile_id(tmp_path: Path) -> None:
         get_geography_rules(),
         indication_profile_id="parkinsons",
     )
-    key_adrd = (
-        rows_adrd["silver_trials"][0]["nct_id"],
-        rows_adrd["silver_trials"][0]["indication_profile_id"],
-    )
-    key_pk = (
-        rows_pk["silver_trials"][0]["nct_id"],
-        rows_pk["silver_trials"][0]["indication_profile_id"],
-    )
-    assert key_adrd != key_pk
+    assert rows_adrd["silver_trials"][0]["nct_id"] == rows_pk["silver_trials"][0]["nct_id"]
 
 
 # ---------------------------------------------------------------------------

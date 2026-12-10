@@ -253,7 +253,7 @@ def test_flatten_study_produces_all_entities():
     assert groups == {"alzheimers_disease", "mild_cognitive_impairment"}
     # Profile id propagates to all child entities via base dict
     for row in rows["silver_trial_conditions"]:
-        assert row["indication_profile_id"] == "adrd"
+        assert "indication_profile_id" not in row
 
     assert len(rows["silver_trial_sponsors"]) == 2
     roles = {r["sponsor_role"] for r in rows["silver_trial_sponsors"]}

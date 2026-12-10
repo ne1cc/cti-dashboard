@@ -1,5 +1,5 @@
 -- Candidate trial pairs for mart_trial_similarity: the bounded discovery
--- stage. Grain: one row per (indication_profile_id, nct_id_a, nct_id_b), in
+-- stage. Grain: one row per (nct_id_a, nct_id_b), in
 -- both orientations — the mart's per-trial top-25 rank reads pairs in
 -- (nct_id_a, nct_id_b) order, so every unordered pair is emitted twice.
 --
