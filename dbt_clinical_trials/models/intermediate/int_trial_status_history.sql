@@ -5,7 +5,7 @@
 -- are two observations of the same registry record through two query lenses —
 -- not a duplicate to be resolved.
 with complete_snapshots as (
-    select ingestion_run_id, snapshot_date, indication_profile_id
+    select ingestion_run_id, snapshot_date
     from {{ ref('stg_trial_snapshots') }}
     where status = 'success'
 ),
@@ -14,16 +14,15 @@ trials as (
     select t.*
     from {{ ref('stg_trials') }} t
     inner join complete_snapshots s
-        using (ingestion_run_id, indication_profile_id)
+        using (ingestion_run_id)
     qualify row_number() over (
-        partition by t.indication_profile_id, t.nct_id, t.snapshot_date
+        partition by t.nct_id, t.snapshot_date
         order by t.snapshot_timestamp_utc desc
     ) = 1
 )
 
 select
     nct_id,
-    indication_profile_id,
     ingestion_run_id,
     snapshot_date,
     snapshot_timestamp_utc,
@@ -58,8 +57,8 @@ select
 from trials
 window
     trial_window as (
-        partition by indication_profile_id, nct_id order by snapshot_date
+        partition by nct_id order by snapshot_date
     ),
     trial_partition as (
-        partition by indication_profile_id, nct_id
+        partition by nct_id
     )

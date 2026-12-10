@@ -15,7 +15,6 @@ from src.utils.paths import ensure_dir
 ENTITY_COLUMNS: dict[str, list[str]] = {
     "silver_trials": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -69,7 +68,6 @@ ENTITY_COLUMNS: dict[str, list[str]] = {
     ],
     "silver_trial_conditions": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -85,7 +83,6 @@ ENTITY_COLUMNS: dict[str, list[str]] = {
     ],
     "silver_trial_condition_mesh": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -99,7 +96,6 @@ ENTITY_COLUMNS: dict[str, list[str]] = {
     ],
     "silver_trial_interventions": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -113,7 +109,6 @@ ENTITY_COLUMNS: dict[str, list[str]] = {
     ],
     "silver_trial_arms": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -128,7 +123,6 @@ ENTITY_COLUMNS: dict[str, list[str]] = {
     ],
     "silver_trial_sponsors": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -142,7 +136,6 @@ ENTITY_COLUMNS: dict[str, list[str]] = {
     ],
     "silver_trial_locations": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -166,7 +159,6 @@ ENTITY_COLUMNS: dict[str, list[str]] = {
     ],
     "silver_trial_outcomes": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -181,7 +173,6 @@ ENTITY_COLUMNS: dict[str, list[str]] = {
     ],
     "silver_trial_baseline_demographics": [
         "ingestion_run_id",
-        "indication_profile_id",
         "snapshot_id",
         "retrieved_at_utc",
         "raw_page_reference",
@@ -257,9 +248,7 @@ REGISTRY_ENTITY_NAMES: tuple[str, ...] = (
 )
 
 REGISTRY_ENTITY_COLUMNS: dict[str, list[str]] = {
-    entity_name.replace("silver_", "registry_"): [
-        col for col in cols if col != "indication_profile_id"
-    ]
+    entity_name.replace("silver_", "registry_"): list(cols)
     for entity_name, cols in ENTITY_COLUMNS.items()
 }
 

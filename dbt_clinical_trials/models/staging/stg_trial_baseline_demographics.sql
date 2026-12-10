@@ -17,7 +17,6 @@
 with raw as (
     select
         ingestion_run_id,
-        indication_profile_id,
         retrieved_at_utc,
         raw_page_reference,
         cast(raw_study_ordinal as bigint) as raw_study_ordinal,
@@ -149,7 +148,6 @@ mapped as (
 
 select
     ingestion_run_id,
-    indication_profile_id,
     nct_id,
     source_json_hash,
     raw_page_reference,

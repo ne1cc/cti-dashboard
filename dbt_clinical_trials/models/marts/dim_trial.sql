@@ -11,15 +11,14 @@ with mesh_extracted_runs as (
 ),
 
 current_mesh as (
-    select distinct ingestion_run_id, indication_profile_id, nct_id
+    select distinct ingestion_run_id, nct_id
     from {{ ref('stg_trial_condition_mesh') }}
 )
 
 select
-    {{ generate_surrogate_key(['c.nct_id', 'c.indication_profile_id']) }} as trial_key,
+    {{ generate_surrogate_key(['c.nct_id']) }} as trial_key,
     {{ generate_surrogate_key(['c.nct_id']) }} as registry_trial_key,
     c.nct_id,
-    c.indication_profile_id,
     'https://clinicaltrials.gov/study/' || c.nct_id as registry_url,
     t.brief_title as current_brief_title,
     c.overall_status as current_overall_status,
@@ -75,10 +74,8 @@ from {{ ref('int_current_trial_status') }} c
 inner join {{ ref('stg_trials') }} t
     on c.ingestion_run_id = t.ingestion_run_id
     and c.nct_id = t.nct_id
-    and c.indication_profile_id = t.indication_profile_id
 left join mesh_extracted_runs er
     on c.ingestion_run_id = er.ingestion_run_id
 left join current_mesh m
     on c.ingestion_run_id = m.ingestion_run_id
     and c.nct_id = m.nct_id
-    and c.indication_profile_id = m.indication_profile_id

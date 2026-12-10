@@ -7,7 +7,6 @@
 -- is re-derived here from the mart's own columns, not read from a mart-emitted
 -- helper, so removing the nulling from the model turns this red.
 select
-    indication_profile_id,
     condition_group,
     state_normalized,
     activity_month,
@@ -15,7 +14,6 @@ select
     months_in_window
 from (
     select
-        indication_profile_id,
         condition_group,
         state_normalized,
         activity_month,
@@ -23,7 +21,6 @@ from (
         count(distinct activity_month) over trailing_3m as months_in_window
     from {{ ref('mart_condition_geography_trends') }}
     window trailing_3m as (
-        partition by indication_profile_id, condition_group, state_normalized
         order by activity_month
         range between interval 3 months preceding and current row
     )

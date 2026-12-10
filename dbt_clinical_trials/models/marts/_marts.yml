@@ -24,10 +24,6 @@ models:
         # guarded by unique_dim_trial_trial_key declared above and by
         # tests/test_dbt_fixture_build.py::test_dim_trial_grain_is_trial_x_profile.
         tests: [not_null]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: registry_url
         data_type: VARCHAR
         description: Public ClinicalTrials.gov record URL derived from the NCT ID.
@@ -157,10 +153,6 @@ models:
       - name: condition_key
         data_type: VARCHAR
         tests: [not_null, unique]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: registry_condition_key
         data_type: VARCHAR
         description: >
@@ -223,10 +215,6 @@ models:
       - name: sponsor_key
         data_type: VARCHAR
         tests: [not_null, unique]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: sponsor_normalized
         data_type: VARCHAR
       - name: sponsor_display_name
@@ -249,10 +237,6 @@ models:
       - name: geography_key
         data_type: VARCHAR
         tests: [not_null, unique]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: state_code
         data_type: VARCHAR
         # Not unique: the grain is (indication_profile_id, state_code), so e.g.
@@ -321,10 +305,6 @@ models:
         tests: [not_null]
       - name: nct_id
         data_type: VARCHAR
-        tests: [not_null]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
         tests: [not_null]
       - name: snapshot_date
         data_type: DATE
@@ -402,10 +382,6 @@ models:
         data_type: VARCHAR
       - name: nct_id
         data_type: VARCHAR
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: ingestion_run_id
         data_type: VARCHAR
       - name: snapshot_date
@@ -476,10 +452,6 @@ models:
         tests: [not_null]
       - name: nct_id
         data_type: VARCHAR
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: node_id
         data_type: VARCHAR
         description: Namespaced node identity ("group:<slug>" or mesh id); part of the model's grain.
@@ -549,10 +521,6 @@ models:
               field: sponsor_key
       - name: nct_id
         data_type: VARCHAR
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: sponsor_name
         data_type: VARCHAR
       - name: sponsor_normalized
@@ -572,10 +540,6 @@ models:
     contract:
       enforced: true
     columns:
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this segment. Part of the model's grain.
-        tests: [not_null]
       - name: trial_count
         data_type: BIGINT
         tests: [not_null]
@@ -619,10 +583,6 @@ models:
     contract:
       enforced: true
     columns:
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this segment. Part of the model's grain.
-        tests: [not_null]
       - name: recruiting_trial_count
         data_type: BIGINT
         tests: [not_null]
@@ -715,10 +675,6 @@ models:
     contract:
       enforced: true
     columns:
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this facility listing. Part of the model's grain.
-        tests: [not_null]
       - name: facility_normalized
         data_type: VARCHAR
         tests: [not_null]
@@ -752,10 +708,6 @@ models:
     contract:
       enforced: true
     columns:
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this segment. Part of the model's grain.
-        tests: [not_null]
       - name: activity_month
         data_type: TIMESTAMP
         tests: [not_null]
@@ -829,10 +781,6 @@ models:
       - name: ingestion_run_id
         data_type: VARCHAR
         tests: [not_null, unique]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile this run refreshed. Part of the model's grain.
-        tests: [not_null]
       - name: snapshot_date
         data_type: DATE
       - name: started_at_utc
@@ -925,10 +873,6 @@ models:
       - name: latest_snapshot_date
         data_type: DATE
         description: Standardized alias of snapshot_date for readability across UI consumers.
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this segment. Part of the model's grain.
-        tests: [not_null]
       - name: condition_group
         data_type: VARCHAR
         description: Clinical condition / indication taxonomy group.
@@ -1030,10 +974,6 @@ models:
           Surrogate key over indication_profile_id x nct_id_a x nct_id_b, so
           the same trial pair under two profiles is two rows with two keys.
         tests: [not_null, unique]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this pair. Part of the model's grain, and the partition the top-25 cap is applied within.
-        tests: [not_null]
       - name: nct_id_a
         data_type: VARCHAR
         tests: [not_null]
@@ -1127,9 +1067,6 @@ models:
         description: >
           Registry-wide trial identity: md5 of nct_id alone, identical across
           profiles. Added beside the profile grain; nothing was removed.
-        tests: [not_null]
-      - name: indication_profile_id
-        data_type: VARCHAR
         tests: [not_null]
       - name: snapshot_id
         data_type: VARCHAR
@@ -1235,9 +1172,6 @@ models:
           - relationships:
               to: ref('mart_study_snapshot_audit')
               field: study_audit_key
-      - name: indication_profile_id
-        data_type: VARCHAR
-        tests: [not_null]
       - name: snapshot_id
         data_type: VARCHAR
         tests: [not_null]
@@ -1322,9 +1256,6 @@ models:
           Registry-wide trial identity: md5 of nct_id alone, identical across
           profiles. Added beside the profile grain; nothing was removed.
         tests: [not_null]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        tests: [not_null]
       - name: nct_id
         data_type: VARCHAR
         tests: [not_null]
@@ -1373,10 +1304,6 @@ models:
     contract:
       enforced: true
     columns:
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: condition_group
         data_type: VARCHAR
         description: Normalized condition group (taxonomy). Part of the model's grain.
@@ -1434,10 +1361,6 @@ models:
         data_type: VARCHAR
         description: Surrogate key hashing profile, condition group, sponsor class, year, status, and reason.
         tests: [unique, not_null]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: condition_group
         data_type: VARCHAR
         description: Condition group (taxonomy).
@@ -1479,10 +1402,6 @@ models:
         data_type: VARCHAR
         description: Surrogate key hashing profile, sponsor class, and lead sponsor.
         tests: [unique, not_null]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: Indication profile whose query scope produced this row. Part of the model's grain.
-        tests: [not_null]
       - name: sponsor_class
         data_type: VARCHAR
         description: Lead sponsor category class (INDUSTRY, NIH, FED, OTHER, etc.).
@@ -1599,9 +1518,6 @@ models:
     contract:
       enforced: true
     columns:
-      - name: indication_profile_id
-        data_type: VARCHAR
-        tests: [not_null]
       - name: mesh_id
         data_type: VARCHAR
         tests: [not_null]
@@ -1657,11 +1573,6 @@ models:
         description: >
           md5 of profile, mesh_id, window, dimension and group; the grain of the model.
         tests: [unique, not_null]
-      - name: indication_profile_id
-        data_type: VARCHAR
-        description: >
-          Indication profile whose latest run produced the row.
-        tests: [not_null]
       - name: mesh_id
         data_type: VARCHAR
         description: >
@@ -1826,9 +1737,6 @@ models:
     contract:
       enforced: true
     columns:
-      - name: indication_profile_id
-        data_type: VARCHAR
-        tests: [not_null]
       - name: mesh_id
         data_type: VARCHAR
         tests: [not_null]
@@ -1904,9 +1812,6 @@ models:
     contract:
       enforced: true
     columns:
-      - name: indication_profile_id
-        data_type: VARCHAR
-        tests: [not_null]
       - name: mesh_id
         data_type: VARCHAR
         tests: [not_null]

@@ -11,7 +11,6 @@
 {%- if not silver_entity_has_parquet_files('silver_trial_condition_mesh') %}
 select
     cast(null as varchar) as ingestion_run_id,
-    cast(null as varchar) as indication_profile_id,
     cast(null as varchar) as nct_id,
     cast(null as varchar) as mesh_id,
     cast(null as varchar) as mesh_term,
@@ -22,7 +21,6 @@ where false
 {% else %}
 select
     ingestion_run_id,
-    indication_profile_id,
     nct_id,
     mesh_id,
     mesh_term,

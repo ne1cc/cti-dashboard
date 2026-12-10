@@ -9,7 +9,6 @@ with trial_scope as (
     select
         d.trial_key,
         d.nct_id,
-        d.indication_profile_id,
         d.current_overall_status as overall_status,
         d.current_has_results_flag as has_results_flag,
         d.primary_completion_date,
@@ -31,7 +30,6 @@ with trial_scope as (
 
 grouped as (
     select
-        indication_profile_id,
         sponsor_class,
         lead_sponsor,
         count(distinct case when overall_status = 'COMPLETED' then nct_id end) as total_completed_trials,
@@ -57,18 +55,15 @@ grouped as (
         ) as posted_nct_ids
     from trial_scope
     group by
-        indication_profile_id,
         sponsor_class,
         lead_sponsor
 )
 
 select
     {{ generate_surrogate_key([
-        'indication_profile_id',
         'sponsor_class',
         'lead_sponsor',
     ]) }} as results_transparency_key,
-    indication_profile_id,
     sponsor_class,
     lead_sponsor,
     total_completed_trials,

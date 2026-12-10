@@ -3,10 +3,10 @@
 -- this is a listing signal from public records, not verified site capacity.
 select
     {{ generate_surrogate_key([
-        'nct_id', 'indication_profile_id', 'facility_normalized',
+        'nct_id', 'facility_normalized',
         'city_normalized', 'state_normalized', 'snapshot_date',
     ]) }} as trial_site_key,
-    {{ generate_surrogate_key(['nct_id', 'indication_profile_id']) }} as trial_key,
+    {{ generate_surrogate_key(['nct_id']) }} as trial_key,
     {{ generate_surrogate_key(['nct_id']) }} as registry_trial_key,
     -- site_key deliberately stays profile-free: a facility is a physical place
     -- both profiles may list. Narrowing a facility question to one profile is
@@ -18,7 +18,6 @@ select
         'facility_normalized', 'city_normalized', 'state_normalized',
     ]) }} as site_key,
     nct_id,
-    indication_profile_id,
     ingestion_run_id,
     snapshot_date,
     facility_name,
@@ -34,7 +33,7 @@ select
 from {{ ref('int_trial_site_activity') }}
 qualify row_number() over (
     partition by
-        indication_profile_id, nct_id, facility_normalized,
+        nct_id, facility_normalized,
         city_normalized, state_normalized, snapshot_date
     order by ingestion_run_id desc
 ) = 1

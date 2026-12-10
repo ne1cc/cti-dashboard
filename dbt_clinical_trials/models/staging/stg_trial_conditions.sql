@@ -12,7 +12,6 @@
         'silver_trial_conditions', 'mapping_source') %}
 select
     ingestion_run_id,
-    indication_profile_id,
     nct_id,
     condition_raw,
     condition_normalized,

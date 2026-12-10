@@ -14,26 +14,23 @@
 -- observed only 7 when that snapshot was captured, and the guard must gate
 -- on what was observed.
 with snapshot_calendar as (
-    select distinct indication_profile_id, snapshot_date
+    select distinct snapshot_date
     from {{ ref('fct_trial_snapshot') }}
 ),
 
 profile_history as (
     select
-        indication_profile_id,
         snapshot_date,
         datediff('day', min(snapshot_date) over running_window, snapshot_date)
             as observed_history_days,
         lag(snapshot_date) over running_window as previous_snapshot_date
     from snapshot_calendar
     window running_window as (
-        partition by indication_profile_id order by snapshot_date
     )
 ),
 
 profile_window_coverage as (
     select
-        indication_profile_id,
         snapshot_date,
         observed_history_days,
         previous_snapshot_date,
@@ -44,18 +41,17 @@ profile_window_coverage as (
     from profile_history
     window
         profile_30d as (
-            partition by indication_profile_id order by snapshot_date
+            order by snapshot_date
             range between interval 30 day preceding and current row
         ),
         profile_90d as (
-            partition by indication_profile_id order by snapshot_date
+            order by snapshot_date
             range between interval 90 day preceding and current row
         )
 ),
 
 coverage_flags as (
     select
-        indication_profile_id,
         snapshot_date,
         observed_history_days,
         previous_snapshot_date,
@@ -75,7 +71,6 @@ coverage_flags as (
 
 segment_entrants as (
     select
-        indication_profile_id,
         condition_group,
         state_normalized,
         phase_normalized,
@@ -83,12 +78,11 @@ segment_entrants as (
         min(previous_trial_snapshot_date) filter (entered_recruiting_flag)
             as segment_earliest_entrant_pred_date
     from {{ ref('int_condition_geography_activity') }}
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 3, 4
 ),
 
 segment_windowed as (
     select
-        indication_profile_id,
         condition_group,
         state_normalized,
         phase_normalized,
@@ -100,12 +94,10 @@ segment_windowed as (
     from segment_entrants
     window
         segment_30d as (
-            partition by indication_profile_id, condition_group, state_normalized, phase_normalized
             order by snapshot_date
             range between interval 30 day preceding and current row
         ),
         segment_90d as (
-            partition by indication_profile_id, condition_group, state_normalized, phase_normalized
             order by snapshot_date
             range between interval 90 day preceding and current row
         )
@@ -113,7 +105,6 @@ segment_windowed as (
 
 segment_baseline as (
     select
-        indication_profile_id,
         condition_group,
         state_normalized,
         phase_normalized,
@@ -124,14 +115,12 @@ segment_baseline as (
             as segment_90d_first_entered_recruiting_count
     from {{ ref('mart_recruiting_competition') }}
     window segment_90d as (
-        partition by indication_profile_id, condition_group, state_normalized, phase_normalized
         order by snapshot_date
         range between interval 90 day preceding and current row
     )
 )
 
 select
-    c.indication_profile_id,
     c.snapshot_date,
     c.condition_group,
     c.state_normalized,
@@ -143,17 +132,14 @@ select
     c.recruiting_growth_90d
 from {{ ref('mart_recruiting_competition') }} c
 inner join coverage_flags h
-    on h.indication_profile_id = c.indication_profile_id
-    and h.snapshot_date = c.snapshot_date
+    on h.snapshot_date = c.snapshot_date
 left join segment_windowed se
-    on se.indication_profile_id = c.indication_profile_id
-    and se.condition_group = c.condition_group
+    on se.condition_group = c.condition_group
     and coalesce(se.state_normalized, '') = coalesce(c.state_normalized, '')
     and coalesce(se.phase_normalized, '') = coalesce(c.phase_normalized, '')
     and se.snapshot_date = c.snapshot_date
 left join segment_baseline sb
-    on sb.indication_profile_id = c.indication_profile_id
-    and sb.condition_group = c.condition_group
+    on sb.condition_group = c.condition_group
     and coalesce(sb.state_normalized, '') = coalesce(c.state_normalized, '')
     and coalesce(sb.phase_normalized, '') = coalesce(c.phase_normalized, '')
     and sb.snapshot_date = c.snapshot_date

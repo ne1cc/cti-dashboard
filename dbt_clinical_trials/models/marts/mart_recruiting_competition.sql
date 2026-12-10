@@ -28,26 +28,24 @@ with activity as (
 ),
 
 snapshot_calendar as (
-    select distinct indication_profile_id, snapshot_date
+    select distinct snapshot_date
     from {{ ref('fct_trial_snapshot') }}
 ),
 
 profile_history as (
     select
-        indication_profile_id,
         snapshot_date,
         datediff('day', min(snapshot_date) over profile_window, snapshot_date)
             as observed_history_days,
         lag(snapshot_date) over profile_window as previous_snapshot_date
     from snapshot_calendar
     window profile_window as (
-        partition by indication_profile_id order by snapshot_date
+        order by snapshot_date
     )
 ),
 
 profile_window_coverage as (
     select
-        indication_profile_id,
         snapshot_date,
         observed_history_days,
         previous_snapshot_date,
@@ -58,18 +56,17 @@ profile_window_coverage as (
     from profile_history
     window
         profile_30d as (
-            partition by indication_profile_id order by snapshot_date
+            order by snapshot_date
             range between interval 30 day preceding and current row
         ),
         profile_90d as (
-            partition by indication_profile_id order by snapshot_date
+            order by snapshot_date
             range between interval 90 day preceding and current row
         )
 ),
 
 segments as (
     select
-        indication_profile_id,
         snapshot_date,
         condition_group,
         state_normalized,
@@ -85,7 +82,7 @@ segments as (
             and study_first_post_date >= snapshot_date - interval 90 day
         ) as newly_registered_90d
     from activity
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 3, 4
 ),
 
 windowed as (
@@ -111,19 +108,18 @@ windowed as (
             as segment_90d_first_entered_recruiting_count
     from segments s
     inner join profile_window_coverage h
-        on h.indication_profile_id = s.indication_profile_id
-        and h.snapshot_date = s.snapshot_date
+        on h.snapshot_date = s.snapshot_date
     window
         segment_30d as (
             partition by
-                s.indication_profile_id, s.condition_group,
+                s.condition_group,
                 s.state_normalized, s.phase_normalized
             order by s.snapshot_date
             range between interval 30 days preceding and current row
         ),
         segment_90d as (
             partition by
-                s.indication_profile_id, s.condition_group,
+                s.condition_group,
                 s.state_normalized, s.phase_normalized
             order by s.snapshot_date
             range between interval 90 days preceding and current row
@@ -194,7 +190,7 @@ with_concentration as (
     from windowed w
     left join {{ ref('int_sponsor_concentration') }} sc
         using (
-            snapshot_date, indication_profile_id, condition_group,
+            snapshot_date, condition_group,
             state_normalized, phase_normalized
         )
 )
@@ -202,16 +198,16 @@ with_concentration as (
 select
     *,
     percent_rank() over (
-        partition by indication_profile_id, snapshot_date
+        partition by snapshot_date
         order by recruiting_trial_count
     ) as density_percentile,
     case
         when percent_rank() over (
-            partition by indication_profile_id, snapshot_date
+            partition by snapshot_date
             order by recruiting_trial_count
         ) < 0.5 then 'low'
         when percent_rank() over (
-            partition by indication_profile_id, snapshot_date
+            partition by snapshot_date
             order by recruiting_trial_count
         ) < 0.8 then 'moderate'
         else 'elevated'
