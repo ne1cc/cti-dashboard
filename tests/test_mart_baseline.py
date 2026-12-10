@@ -120,28 +120,19 @@ def test_shared_trial_versions_stay_with_their_profile_snapshot(
     """
     warehouse = shared_trial_project_root / "data/warehouse/clinical_trials.duckdb"
     with duckdb.connect(str(warehouse), read_only=True) as con:
-        # 1. The older NSCLC observation remains current for its owning profile.
+        # 1. Canonical registry grain: one row per nct_id in dim_trial (latest snapshot wins).
         current = con.execute(
-            "select indication_profile_id, latest_seen_snapshot_date, "
+            "select latest_seen_snapshot_date, "
             "current_overall_status, enrollment_count, current_lead_sponsor, "
             "active_in_latest_snapshot_flag "
-            "from main_marts.dim_trial where nct_id = 'NCT00000001' "
-            "order by indication_profile_id"
+            "from main_marts.dim_trial where nct_id = 'NCT00000001'"
         ).fetchall()
         assert current == [
-            ("adrd", date(2026, 9, 15), "COMPLETED", 700, "Latest Sponsor", True),
-            (
-                "oncology_nsclc",
-                date(2026, 9, 8),
-                "ACTIVE_NOT_RECRUITING",
-                600,
-                "Variant Sponsor",
-                True,
-            ),
+            (date(2026, 9, 15), "COMPLETED", 700, "Latest Sponsor", True),
         ]
-        # 2. History preserves each source run and its payload; nothing is coalesced.
+        # 2. History preserves each source run and its payload; only latest is current.
         history = con.execute(
-            "select indication_profile_id, snapshot_date, ingestion_run_id, "
+            "select snapshot_date, ingestion_run_id, "
             "overall_status, enrollment_count, lead_sponsor_name, current_record_flag "
             "from main_marts.fct_trial_snapshot where nct_id = 'NCT00000001' "
             "order by snapshot_date"

@@ -57,7 +57,10 @@ select
     coalesce(cc.condition_group_count, 0) as condition_group_count,
     coalesce(sc.site_count_us, 0) as site_count_us,
     h.source_json_hash as record_hash,
-    (h.snapshot_date = o.latest_snapshot_date) as current_record_flag
+    (row_number() over (
+        partition by h.nct_id
+        order by h.snapshot_date desc, h.ingestion_run_id desc
+    ) = 1) as current_record_flag
 from history h
 left join condition_counts cc
     on h.ingestion_run_id = cc.ingestion_run_id

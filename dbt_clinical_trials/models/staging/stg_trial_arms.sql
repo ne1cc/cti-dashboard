@@ -10,5 +10,5 @@ select
     arm_description,
     intervention_names,
     source_json_hash
-from {{ source('silver', 'silver_trial_arms') }}
+from {{ source('silver', 'registry_trial_arms') }}
 where nct_id is not null

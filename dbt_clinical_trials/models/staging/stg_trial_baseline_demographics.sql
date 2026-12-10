@@ -36,7 +36,7 @@ with raw as (
         try_cast(participant_count as integer) as participant_count,
         value_raw,
         value_spread
-    from {{ source('silver', 'silver_trial_baseline_demographics') }}
+    from {{ source('silver', 'registry_trial_baseline_demographics') }}
     where nct_id is not null
 ),
 

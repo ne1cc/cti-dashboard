@@ -10,7 +10,7 @@
 -- (docs/OPERATIONS.md, "Adding indication profiles", 2026-10-04). Candidates
 -- are pairs sharing at least one condition-group token: the inverted index
 -- over bridge_trial_condition turns discovery into a join on
--- (indication_profile_id, token), whose cost is the sum of per-token
+-- token, whose cost is the sum of per-token
 -- frequency squares instead of N^2. Scoring is unchanged — the mart still
 -- scores every factor on every candidate; only discovery narrowed, and
 -- tests/test_similarity_candidates.py pins the mart's output to the old

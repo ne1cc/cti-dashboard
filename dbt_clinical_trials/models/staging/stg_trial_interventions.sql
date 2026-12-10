@@ -7,5 +7,5 @@ select
     intervention_description,
     intervention_normalized,
     source_json_hash
-from {{ source('silver', 'silver_trial_interventions') }}
+from {{ source('silver', 'registry_trial_interventions') }}
 where nct_id is not null

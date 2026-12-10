@@ -311,9 +311,8 @@ def _assert_reads_only(preset: Preset) -> None:
     data = _data()
     for reader in PROFILE_FRAME_READERS:
         frame = getattr(data, reader)(preset)
-        if "indication_profile_id" in frame.columns:
-            if "preset_id" in frame.columns:
-                assert set(frame["preset_id"]) <= {preset.preset_id}, reader
+        if "preset_id" in frame.columns:
+            assert set(frame["preset_id"]) <= {preset.preset_id}, reader
     explorer = data.trial_explorer(preset)
     assert explorer["nct_id"].is_unique
     assert len(explorer) == data.preset_trial_count(preset) == _adrd_baseline_trials()
@@ -701,9 +700,8 @@ def test_a_preset_cannot_blend_profiles() -> None:
     data = _data()
     for reader in PROFILE_FRAME_READERS:
         frame = getattr(data, reader)(mixed)
-        if "indication_profile_id" in frame.columns:
-            if "preset_id" in frame.columns:
-                assert set(frame["preset_id"]) <= {"adrd"}, reader
+        if "preset_id" in frame.columns:
+            assert set(frame["preset_id"]) <= {"adrd"}, reader
     explorer = data.trial_explorer(mixed)
     assert explorer["nct_id"].is_unique
     assert "indication_profile_id" not in explorer.columns

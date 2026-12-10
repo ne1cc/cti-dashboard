@@ -60,5 +60,5 @@ select
     cast(has_results_flag as boolean) as has_results_flag,
     source_json_hash,
     record_quality_flag
-from {{ source('silver', 'silver_trials') }}
+from {{ source('silver', 'registry_trials') }}
 where nct_id is not null

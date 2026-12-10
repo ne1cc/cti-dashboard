@@ -7,5 +7,5 @@ select
     sponsor_class,
     sponsor_normalized,
     source_json_hash
-from {{ source('silver', 'silver_trial_sponsors') }}
+from {{ source('silver', 'registry_trial_sponsors') }}
 where nct_id is not null

@@ -25,5 +25,5 @@ select
     cast(us_location_flag as boolean) as us_location_flag,
     cast(usable_geography_flag as boolean) as usable_geography_flag,
     source_json_hash
-from {{ source('silver', 'silver_trial_locations') }}
+from {{ source('silver', 'registry_trial_locations') }}
 where nct_id is not null

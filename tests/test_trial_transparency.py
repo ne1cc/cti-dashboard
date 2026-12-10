@@ -116,7 +116,6 @@ def test_mart_early_stop_transparency_structure(fixture_project_root: Path) -> N
             """
             select
                 count(*) as total_rows,
-                count(indication_profile_id) as prof_count,
                 count(condition_group) as cond_count,
                 count(sponsor_class) as spon_count,
                 count(overall_status) as status_count,

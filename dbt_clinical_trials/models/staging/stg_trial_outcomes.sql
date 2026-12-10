@@ -8,5 +8,5 @@ select
     outcome_description,
     time_frame,
     source_json_hash
-from {{ source('silver', 'silver_trial_outcomes') }}
+from {{ source('silver', 'registry_trial_outcomes') }}
 where nct_id is not null

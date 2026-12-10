@@ -65,7 +65,7 @@ def _reliability_rows(cfg: ProjectConfig) -> list[dict[str, Any]]:
             return []
         cursor = con.execute(
             """
-            select indication_profile_id, ingestion_run_id, snapshot_date, status, page_count,
+            select ingestion_run_id, snapshot_date, status, page_count,
                    manifest_record_count, trial_row_count,
                    manifest_reconciled_flag, unique_nct_flag,
                    quarantined_record_count, flagged_record_share,
