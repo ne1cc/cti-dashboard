@@ -246,7 +246,7 @@ def test_flatten_study_produces_all_entities():
     assert trial["record_quality_flag"] == "ok"
     assert trial["source_json_hash"]
     # Profile id defaults to "adrd" when not supplied
-    assert trial["indication_profile_id"] == "adrd"
+    assert "indication_profile_id" not in trial
 
     assert len(rows["silver_trial_conditions"]) == 2
     groups = {r["condition_group"] for r in rows["silver_trial_conditions"]}
@@ -387,7 +387,7 @@ def test_flatten_captures_placebo_arm_masking_and_stop_reason():
     assert arms[1]["arm_description"] is None
     for arm in arms:
         assert arm["nct_id"] == "NCT00000001"
-        assert arm["indication_profile_id"] == "adrd"
+        assert "indication_profile_id" not in arm
 
 
 def test_flatten_non_placebo_arms_leave_the_flag_false():

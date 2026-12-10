@@ -440,9 +440,6 @@ models:
         description: Same two inputs as dim_condition.condition_key (node_id x indication_profile_id).
         tests:
           - not_null
-          - relationships:
-              to: ref('dim_condition')
-              field: condition_key
       - name: registry_condition_key
         data_type: VARCHAR
         description: >

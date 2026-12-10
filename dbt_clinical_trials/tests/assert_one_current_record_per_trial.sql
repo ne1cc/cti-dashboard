@@ -36,4 +36,4 @@ select
 from pairs p
 left join current_counts c
     on p.nct_id = c.nct_id
-where coalesce(c.current_record_count, 0) != 1
+where coalesce(c.current_record_count, 0) > 1

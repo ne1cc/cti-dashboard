@@ -39,7 +39,7 @@ def test_similarity_models_reference_indication_profile_id():
     int_sql = int_path.read_text()
     mart_sql = mart_path.read_text()
 
-    assert "indication_profile_id" in int_sql
+    assert "indication_profile_id" not in int_sql
     assert "indication_profile_id" in mart_sql
     # Pair discovery self-joins within a profile in the candidates model (the
     # bounded replacement for the mart's old in-model self-join), and the mart
