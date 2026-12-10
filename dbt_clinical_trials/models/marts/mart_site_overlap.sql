@@ -13,7 +13,6 @@ with sites as (
 )
 
 select
-    indication_profile_id,
     snapshot_date,
     facility_normalized,
     city_normalized,
@@ -29,4 +28,4 @@ select
     (count(distinct nct_id) filter (overall_status = 'RECRUITING')) > 1
         as repeated_site_participation_flag
 from sites
-group by 1, 2, 3, 4, 5
+group by 1, 2, 3, 4

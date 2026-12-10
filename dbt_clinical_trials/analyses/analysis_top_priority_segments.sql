@@ -2,7 +2,6 @@
 -- recruiting trials with raw metrics and mandatory interpretation note.
 -- Compile with: dbt compile --select analysis_top_priority_segments
 select
-    indication_profile_id,
     condition_group,
     state_normalized,
     phase_normalized,
@@ -14,5 +13,5 @@ select
     priority_explanation,
     interpretation_note
 from {{ ref('mart_feasibility_priority_queue') }}
-order by indication_profile_id, active_recruiting_trials desc, distinct_sponsors desc, priority_queue_key asc
+order by active_recruiting_trials desc, distinct_sponsors desc, priority_queue_key asc
 limit 25

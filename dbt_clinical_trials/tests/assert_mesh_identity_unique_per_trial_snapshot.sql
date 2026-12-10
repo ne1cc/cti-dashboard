@@ -3,10 +3,9 @@
 -- Failure rows are the (run, profile, nct_id, mesh_id) combinations that do.
 select
     ingestion_run_id,
-    indication_profile_id,
     nct_id,
     mesh_id,
     count(*) as row_count
 from {{ ref('stg_trial_condition_mesh') }}
-group by 1, 2, 3, 4
+group by 1, 2, 3
 having count(*) > 1

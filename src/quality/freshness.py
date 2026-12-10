@@ -285,15 +285,14 @@ def _collect_success() -> Success:
             counts = {}
             for table in TABLES:
                 row = con.execute(
-                    f"select count(*) from main_marts.{table} where indication_profile_id = ?",
-                    [pid],
+                    f"select count(*) from main_marts.{table}",
                 ).fetchone()
                 assert row is not None
                 counts[table] = int(row[0])
             accepted = con.execute(
                 "select count(*) from main_marts.fct_trial_snapshot "
-                "where indication_profile_id = ? and ingestion_run_id = ? and current_record_flag",
-                [pid, latest.ingestion_run_id],
+                "where ingestion_run_id = ? and current_record_flag",
+                [latest.ingestion_run_id],
             ).fetchone()
             if not accepted or accepted[0] == 0:
                 raise ValueError(f"Latest capture was not published for {pid}")

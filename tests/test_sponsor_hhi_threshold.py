@@ -15,15 +15,14 @@ import pytest
 SEGMENT_QUERY = """
     select sponsor_count, sponsor_hhi
     from main_marts.mart_feasibility_priority_queue
-    where indication_profile_id = 'adrd'
-      and condition_group = 'alzheimers_disease'
+    where condition_group = 'alzheimers_disease'
       and state_normalized = ? and phase_normalized = ?
 """
 
 ZERO_SPONSOR_QUERY = """
     select sponsor_count, sponsor_hhi
     from main_marts.mart_feasibility_priority_queue
-    where indication_profile_id = 'adrd' and sponsor_count = 0
+    where sponsor_count = 0
 """
 
 

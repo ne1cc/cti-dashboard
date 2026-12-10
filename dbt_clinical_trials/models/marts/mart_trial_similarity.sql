@@ -1,5 +1,4 @@
 -- Deterministic trial-pair comparability. Grain: one row per
--- (indication_profile_id, nct_id_a, nct_id_b) pair, where nct_id_b is one of
 -- nct_id_a's top-25 most comparable candidate trials within that profile's
 -- query scope. Candidates are the pairs from int_similarity_candidates —
 -- pairs sharing a condition-group token — not every pair in the profile: the
@@ -22,7 +21,6 @@ with weights as (
 
 pairs as (
     select
-        c.indication_profile_id,
         c.nct_id_a,
         c.nct_id_b,
         a.phase_normalized as a_phase, b.phase_normalized as b_phase,
@@ -50,11 +48,9 @@ pairs as (
             then 1 else 0 end as enrollment_band_match
     from {{ ref('int_similarity_candidates') }} c
     inner join {{ ref('int_trial_comparability_features') }} a
-        on c.indication_profile_id = a.indication_profile_id
-        and c.nct_id_a = a.nct_id
+        on c.nct_id_a = a.nct_id
     inner join {{ ref('int_trial_comparability_features') }} b
-        on c.indication_profile_id = b.indication_profile_id
-        and c.nct_id_b = b.nct_id
+        on c.nct_id_b = b.nct_id
 ),
 
 scored as (
@@ -76,14 +72,13 @@ scored as (
 
 select
     {{ generate_surrogate_key([
-        'indication_profile_id', 'nct_id_a', 'nct_id_b',
+        'nct_id_a', 'nct_id_b',
     ]) }} as trial_similarity_key,
-    indication_profile_id,
     nct_id_a,
     nct_id_b,
     similarity_score,
     row_number() over (
-        partition by indication_profile_id, nct_id_a
+        partition by nct_id_a
         order by similarity_score desc, nct_id_b
     ) as similarity_rank,
     {% for c in similarity_components() %}

@@ -53,18 +53,12 @@ def _format_option(row: Any) -> str:
     """Format a candidate trial row into a human-readable dropdown selection label.
 
     Args:
-        row: Namedtuple row from candidate trials containing ``nct_id``, ``brief_title``,
-            and optional ``indication_profile_id``.
+        row: Namedtuple row from candidate trials containing ``nct_id`` and ``brief_title``.
 
     Returns:
-        str: Label formatted as ``{nct_id} — {brief_title} [{indication_profile_id}]``.
+        str: Label formatted as ``{nct_id} — {brief_title}``.
     """
-    ind_tag = (
-        f" [{row.indication_profile_id}]"
-        if hasattr(row, "indication_profile_id") and row.indication_profile_id
-        else ""
-    )
-    return f"{row.nct_id} — {row.brief_title}{ind_tag}"
+    return f"{row.nct_id} — {row.brief_title}"
 
 
 options: dict[str, str] = {
@@ -106,8 +100,6 @@ match_columns = [
     "similarity_explanation",
     "nct_id_b",
 ]
-if "indication_profile_id" in matches.columns:
-    match_columns.append("indication_profile_id")
 match_columns.append("registry_url")
 
 col_cfg: dict[str, Any] = {
@@ -124,8 +116,6 @@ col_cfg: dict[str, Any] = {
         "Comparability score", format="%.4f", help="Structural comparability on a 0–1 scale"
     ),
 }
-if "indication_profile_id" in match_columns:
-    col_cfg["indication_profile_id"] = None
 
 match_event = st.dataframe(
     matches[match_columns],

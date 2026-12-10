@@ -14,33 +14,27 @@
 -- proxy fallback: an under-covered window shows unknown, not another
 -- metric under a growth label.
 with latest_snapshot as (
-    select indication_profile_id, max(snapshot_date) as snapshot_date
+    select max(snapshot_date) as snapshot_date
     from {{ ref('fct_trial_snapshot') }}
-    group by 1
 ),
 
 profile_history as (
     select
-        indication_profile_id,
         count(distinct snapshot_date) > 1 as has_multi_snapshot_history,
         datediff('day', min(snapshot_date), max(snapshot_date))
             as observed_history_days
     from {{ ref('fct_trial_snapshot') }}
-    group by 1
 ),
 
 -- Latest successful run *per profile*: mart_data_reliability is one row per
 -- ingestion run, and a global `limit 1` would mix profile A's operational
 -- completeness with profile B's location completeness.
 run_reliability as (
-    select indication_profile_id, usable_location_share
     from (
         select
-            indication_profile_id,
             usable_location_share,
             row_number() over (
-                partition by indication_profile_id
-                order by snapshot_date desc, ingestion_run_id desc
+                                order by snapshot_date desc, ingestion_run_id desc
             ) as rn
         from {{ ref('mart_data_reliability') }}
         where status = 'success'
@@ -51,7 +45,7 @@ run_reliability as (
 competition as (
     select c.*
     from {{ ref('mart_recruiting_competition') }} c
-    inner join latest_snapshot ls using (indication_profile_id, snapshot_date)
+    inner join latest_snapshot ls using (snapshot_date)
 ),
 
 -- Trials listing at least one facility that also hosts other recruiting
@@ -59,12 +53,11 @@ competition as (
 -- identity; a listing signal only).
 overlapping_trials as (
     select distinct
-        f.indication_profile_id, f.nct_id
+        f.nct_id
     from {{ ref('fct_trial_site') }} f
-    inner join latest_snapshot ls using (indication_profile_id, snapshot_date)
+    inner join latest_snapshot ls using (snapshot_date)
     inner join {{ ref('mart_site_overlap') }} o
-        on o.indication_profile_id = f.indication_profile_id
-        and o.snapshot_date = f.snapshot_date
+        on o.snapshot_date = f.snapshot_date
         and o.facility_normalized = f.facility_normalized
         and coalesce(o.city_normalized, '') = coalesce(f.city_normalized, '')
         and o.state_normalized = f.state_normalized
@@ -73,7 +66,6 @@ overlapping_trials as (
 
 segment_trials as (
     select
-        a.indication_profile_id,
         a.condition_group,
         a.state_normalized,
         a.phase_normalized,
@@ -87,17 +79,15 @@ segment_trials as (
             'count(distinct a.nct_id)',
         ) }} as record_quality_ok_share
     from {{ ref('int_condition_geography_activity') }} a
-    inner join latest_snapshot ls using (indication_profile_id, snapshot_date)
+    inner join latest_snapshot ls using (snapshot_date)
     left join overlapping_trials ot
         on a.nct_id = ot.nct_id
-        and a.indication_profile_id = ot.indication_profile_id
     where a.overall_status = 'RECRUITING'
-    group by 1, 2, 3, 4
+    group by 1, 2, 3
 ),
 
 inputs as (
     select
-        c.indication_profile_id,
         c.condition_group,
         c.state_normalized,
         c.phase_normalized,
@@ -123,19 +113,18 @@ inputs as (
             as operational_completeness_share
     from competition c
     inner join segment_trials s
-        using (indication_profile_id, condition_group, state_normalized, phase_normalized)
-    inner join profile_history h using (indication_profile_id)
-    left join run_reliability r using (indication_profile_id)
+        using (condition_group, state_normalized, phase_normalized)
+    cross join profile_history h
+    left join run_reliability r on true
 )
 
 select
     {{ generate_surrogate_key([
-        'indication_profile_id', 'condition_group', 'state_normalized',
+        'condition_group', 'state_normalized',
         'phase_normalized', 'snapshot_date',
     ]) }} as priority_queue_key,
     snapshot_date,
     latest_snapshot_date,
-    indication_profile_id,
     condition_group,
     {{ generate_surrogate_key(["'group:' || condition_group"]) }} as registry_condition_key,
     state_normalized,

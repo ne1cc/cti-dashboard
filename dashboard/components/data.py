@@ -190,7 +190,7 @@ def priority_queue(preset: Preset) -> pd.DataFrame:
         )
         st.stop()
     return query(
-        "select *, preset_id as indication_profile_id "
+        "select * "
         "from main_marts.mart_registry_feasibility_priority_queue"
         " where preset_id = ? and condition_group in (select unnest(?))"
         " order by active_recruiting_trials desc, distinct_sponsors desc, priority_queue_key asc",
@@ -341,7 +341,7 @@ def trial_similarity(preset: Preset, nct_id: str) -> pd.DataFrame:
         )
         return pd.DataFrame()
     return query(
-        "select *, preset_id as indication_profile_id "
+        "select * "
         "from main_marts.mart_registry_trial_similarity"
         " where preset_id = ?"
         " and nct_id_a = ? order by similarity_rank",
@@ -361,7 +361,7 @@ def recruiting_competition(preset: Preset) -> pd.DataFrame:
     """
     # A preset's own latest snapshot avoids showing another preset's refresh date.
     return query(
-        "select *, preset_id as indication_profile_id "
+        "select * "
         "from main_marts.mart_registry_recruiting_competition"
         " where preset_id = ? and condition_group in (select unnest(?))"
         "   and snapshot_date = ("
@@ -382,7 +382,7 @@ def condition_geography_trends(preset: Preset) -> pd.DataFrame:
             ``main_marts.mart_condition_geography_trends`` ordered by ``activity_month``.
     """
     return query(
-        "select *, preset_id as indication_profile_id "
+        "select * "
         "from main_marts.mart_registry_condition_geography_trends"
         " where preset_id = ? and condition_group in (select unnest(?))"
         " order by activity_month",
@@ -403,7 +403,7 @@ def access_rates(preset: Preset) -> pd.DataFrame:
     if not _table_exists("mart_registry_condition_access_rates"):
         return pd.DataFrame()
     return query(
-        "select ? as indication_profile_id, * "
+        "select * "
         "from main_marts.mart_registry_condition_access_rates "
         "where registry_condition_key in ("
         "select distinct c.registry_condition_key "
@@ -414,7 +414,7 @@ def access_rates(preset: Preset) -> pd.DataFrame:
         "inner join main_marts.bridge_preset_trial b "
         "on b.nct_id = d.nct_id and b.current_record_flag "
         "where b.preset_id = ?)",
-        [preset.preset_id, preset.preset_id],
+        [preset.preset_id],
     )
 
 
@@ -433,7 +433,7 @@ def county_access(preset: Preset) -> pd.DataFrame:
     if not _table_exists("mart_registry_trial_access_by_geo"):
         return pd.DataFrame()
     return query(
-        "select ? as indication_profile_id, * "
+        "select * "
         "from main_marts.mart_registry_trial_access_by_geo "
         "where registry_condition_key in ("
         "select distinct c.registry_condition_key "
@@ -444,7 +444,7 @@ def county_access(preset: Preset) -> pd.DataFrame:
         "inner join main_marts.bridge_preset_trial b "
         "on b.nct_id = d.nct_id and b.current_record_flag "
         "where b.preset_id = ?)",
-        [preset.preset_id, preset.preset_id],
+        [preset.preset_id],
     )
 
 
@@ -480,7 +480,7 @@ def participation_prevalence(preset: Preset) -> pd.DataFrame:
     if not _table_exists("mart_registry_participation_prevalence_ratio"):
         return pd.DataFrame()
     return query(
-        "select ? as indication_profile_id, * "
+        "select * "
         "from main_marts.mart_registry_participation_prevalence_ratio "
         "where registry_condition_key in ("
         "select distinct c.registry_condition_key "
@@ -491,7 +491,7 @@ def participation_prevalence(preset: Preset) -> pd.DataFrame:
         "inner join main_marts.bridge_preset_trial b "
         "on b.nct_id = d.nct_id and b.current_record_flag "
         "where b.preset_id = ?)",
-        [preset.preset_id, preset.preset_id],
+        [preset.preset_id],
     )
 
 
@@ -509,7 +509,7 @@ def site_overlap(preset: Preset) -> pd.DataFrame:
             empty when that capture has no attributable facilities.
     """
     return query(
-        "select *, preset_id as indication_profile_id "
+        "select * "
         "from main_marts.mart_registry_site_overlap"
         " where preset_id = ?"
         "   and snapshot_date = ("
@@ -533,14 +533,12 @@ def sponsor_landscape(preset: Preset) -> pd.DataFrame:
         preset: Preset whose trials are aggregated.
 
     Returns:
-        pd.DataFrame: Summary DataFrame with columns ``indication_profile_id``,
-            ``lead_sponsor``, ``sponsor_class``, ``recruiting_trial_count``, and
-            ``phase_mix``.
+        pd.DataFrame: Summary DataFrame with columns ``lead_sponsor``,
+            ``sponsor_class``, ``recruiting_trial_count``, and ``phase_mix``.
     """
     return query(
         """
         select
-            ? as indication_profile_id,
             d.current_lead_sponsor as lead_sponsor,
             coalesce(s.sponsor_class, 'UNKNOWN') as sponsor_class,
             count(distinct d.nct_id) as recruiting_trial_count,
@@ -556,10 +554,10 @@ def sponsor_landscape(preset: Preset) -> pd.DataFrame:
         ) s on s.nct_id = d.nct_id and s.snapshot_id = d.snapshot_id
         where d.current_overall_status = 'RECRUITING'
             and b.preset_id = ?
-        group by 1, 2, 3
+        group by 1, 2
         order by recruiting_trial_count desc, lead_sponsor
         """,
-        [preset.preset_id, preset.preset_id],
+        [preset.preset_id],
     )
 
 
@@ -581,7 +579,6 @@ def trial_explorer(preset: Preset) -> pd.DataFrame:
         """
         select
             d.nct_id,
-            b.preset_id as indication_profile_id,
             d.registry_url,
             d.current_brief_title as brief_title,
             d.current_overall_status as overall_status,
@@ -617,8 +614,7 @@ def data_reliability(preset: Preset) -> pd.DataFrame:
             ordered by snapshot date and ingestion run ID descending.
     """
     return query(
-        "select * exclude (condition), ? as condition, "
-        "preset_id as indication_profile_id "
+        "select * exclude (condition), ? as condition "
         "from main_marts.mart_registry_data_reliability"
         " where preset_id = ?"
         " order by snapshot_date desc, ingestion_run_id desc",
@@ -815,7 +811,7 @@ def early_stop_transparency(preset: Preset) -> pd.DataFrame:
     if not _table_exists("mart_registry_early_stop_transparency"):
         return pd.DataFrame()
     return query(
-        "select *, preset_id as indication_profile_id "
+        "select * "
         "from main_marts.mart_registry_early_stop_transparency "
         "where preset_id = ? "
         "order by stopped_year desc nulls last, stopped_trial_count desc, condition_group",
@@ -838,7 +834,7 @@ def results_posting_transparency(preset: Preset) -> pd.DataFrame:
     if not _table_exists("mart_registry_results_posting_transparency"):
         return pd.DataFrame()
     return query(
-        "select *, preset_id as indication_profile_id "
+        "select * "
         "from main_marts.mart_registry_results_posting_transparency "
         "where preset_id = ? "
         "order by total_evaluable_trials desc, results_posted_rate desc nulls last, lead_sponsor",

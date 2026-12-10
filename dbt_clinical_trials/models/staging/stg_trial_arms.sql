@@ -3,7 +3,6 @@
 -- PLACEBO_COMPARATOR types); arm_ordinal preserves the registry order.
 select
     ingestion_run_id,
-    indication_profile_id,
     nct_id,
     cast(arm_ordinal as bigint) as arm_ordinal,
     arm_label,
@@ -11,5 +10,5 @@ select
     arm_description,
     intervention_names,
     source_json_hash
-from {{ source('silver', 'silver_trial_arms') }}
+from {{ source('silver', 'registry_trial_arms') }}
 where nct_id is not null

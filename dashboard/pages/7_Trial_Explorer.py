@@ -102,8 +102,6 @@ column_config: dict[str, Any] = {
     ),
     "us_states": st.column_config.TextColumn("Listed U.S. states"),
 }
-if "indication_profile_id" in filtered.columns:
-    column_config["indication_profile_id"] = None
 
 st.dataframe(
     display_trials,

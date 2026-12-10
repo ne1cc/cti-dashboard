@@ -171,18 +171,21 @@ def test_preset_results_equal_the_146_baseline(
     _data().query.clear()
     baseline = load_baseline()[BASELINE_READERS[reader]]
     columns = baseline["columns"]
+    profile_col = columns.index("indication_profile_id")
+    compare_cols = [(i, c) for i, c in enumerate(columns) if c != "indication_profile_id"]
     expected = sorted(
-        (r for r in baseline["rows"] if r[columns.index("indication_profile_id")] == preset_id),
+        ([r[i] for i, _ in compare_cols] for r in baseline["rows"] if r[profile_col] == preset_id),
         key=lambda r: json.dumps(r, sort_keys=True),
     )
     assert expected, f"{reader}: the baseline holds no {preset_id} rows to compare"
     frame = getattr(_data(), reader)(preset_for(preset_id))
     samples = [
-        next((r[i] for r in expected if r[i] is not None), None) for i in range(len(columns))
+        next((r[pos] for r in expected if r[pos] is not None), None)
+        for pos in range(len(compare_cols))
     ]
     got = sorted(
         (
-            [_cell(row[c], samples[i]) for i, c in enumerate(columns)]
+            [_cell(row[c], samples[pos]) for pos, (_, c) in enumerate(compare_cols)]
             for row in frame.astype(object).to_dict("records")
         ),
         key=lambda r: json.dumps(r, sort_keys=True),
@@ -308,8 +311,8 @@ def _assert_reads_only(preset: Preset) -> None:
     data = _data()
     for reader in PROFILE_FRAME_READERS:
         frame = getattr(data, reader)(preset)
-        if "indication_profile_id" in frame.columns:
-            assert set(frame["indication_profile_id"]) <= {preset.profile_id}, reader
+        if "preset_id" in frame.columns:
+            assert set(frame["preset_id"]) <= {preset.preset_id}, reader
     explorer = data.trial_explorer(preset)
     assert explorer["nct_id"].is_unique
     assert len(explorer) == data.preset_trial_count(preset) == _adrd_baseline_trials()
@@ -340,7 +343,7 @@ def test_a_throwaway_preset_needs_only_a_yaml_file(
     assert {"adrd", "throwaway_adrd"} <= profiles_present
     _assert_reads_only(preset_for("adrd"))
     _assert_reads_only(throwaway)
-    assert set(data.data_reliability(throwaway)["indication_profile_id"]) == {"throwaway_adrd"}
+    assert set(data.data_reliability(throwaway)["preset_id"]) == {"throwaway_adrd"}
     assert len(data.priority_queue(throwaway)) == len(data.priority_queue(preset_for("adrd")))
 
 
@@ -670,7 +673,7 @@ def test_a_narrower_preset_reads_a_subset_of_the_nodes(
     assert set(queue["condition_group"]) <= kept
     assert len(queue) == int(full_queue["condition_group"].isin(kept).sum()) > 0
     assert len(queue) <= len(full_queue)
-    assert set(queue["indication_profile_id"]) == {"throwaway_adrd"}
+    assert set(queue["preset_id"]) == {"throwaway_adrd"}
     assert data.preset_trial_count(narrow) <= data.preset_trial_count(preset_for("adrd"))
 
 
@@ -697,11 +700,11 @@ def test_a_preset_cannot_blend_profiles() -> None:
     data = _data()
     for reader in PROFILE_FRAME_READERS:
         frame = getattr(data, reader)(mixed)
-        if "indication_profile_id" in frame.columns:
-            assert set(frame["indication_profile_id"]) <= {"adrd"}, reader
+        if "preset_id" in frame.columns:
+            assert set(frame["preset_id"]) <= {"adrd"}, reader
     explorer = data.trial_explorer(mixed)
     assert explorer["nct_id"].is_unique
-    assert set(explorer["indication_profile_id"]) == {"adrd"}
+    assert "indication_profile_id" not in explorer.columns
     assert int(data.overview_metrics(mixed)["total_trials"]) == len(explorer)
     assert len(explorer) <= _adrd_baseline_trials()
 
@@ -1542,23 +1545,23 @@ def test_phase4a_access_and_prevalence_marts_numerical_and_isolation(
         adrd_rates = data.access_rates(preset_for("adrd"))
         nsclc_rates = data.access_rates(preset_for("oncology_nsclc"))
         assert not adrd_rates.empty
-        assert set(adrd_rates["indication_profile_id"]) == {"adrd"}
+        assert "indication_profile_id" not in adrd_rates.columns
         assert "D000544" in set(adrd_rates["mesh_id"])
         assert "D002289" not in set(adrd_rates["mesh_id"])
         assert "TX" not in set(adrd_rates["state_code"])
         assert not nsclc_rates.empty
-        assert set(nsclc_rates["indication_profile_id"]) == {"oncology_nsclc"}
+        assert "indication_profile_id" not in nsclc_rates.columns
         assert "D002289" in set(nsclc_rates["mesh_id"])
         assert "D000544" not in set(nsclc_rates["mesh_id"])
 
         adrd_county = data.county_access(preset_for("adrd"))
         nsclc_county = data.county_access(preset_for("oncology_nsclc"))
         assert not adrd_county.empty
-        assert set(adrd_county["indication_profile_id"]) == {"adrd"}
+        assert "indication_profile_id" not in adrd_county.columns
         assert {"D000544", "D003704"}.issubset(set(adrd_county["mesh_id"]))
         assert "D002289" not in set(adrd_county["mesh_id"])
         assert not nsclc_county.empty
-        assert set(nsclc_county["indication_profile_id"]) == {"oncology_nsclc"}
+        assert "indication_profile_id" not in nsclc_county.columns
         assert "D002289" in set(nsclc_county["mesh_id"])
         assert "D000544" not in set(nsclc_county["mesh_id"])
     finally:
@@ -1663,11 +1666,11 @@ def test_phase4a_access_and_prevalence_marts_numerical_and_isolation(
         adrd_prev = data.participation_prevalence(preset_for("adrd"))
         nsclc_prev = data.participation_prevalence(preset_for("oncology_nsclc"))
         assert not adrd_prev.empty
-        assert set(adrd_prev["indication_profile_id"]) == {"adrd"}
+        assert "indication_profile_id" not in adrd_prev.columns
         assert "D000544" in set(adrd_prev["mesh_id"])
         assert "D002289" not in set(adrd_prev["mesh_id"])
         assert not nsclc_prev.empty
-        assert set(nsclc_prev["indication_profile_id"]) == {"oncology_nsclc"}
+        assert "indication_profile_id" not in nsclc_prev.columns
         assert "D002289" in set(nsclc_prev["mesh_id"])
         assert "D000544" not in set(nsclc_prev["mesh_id"])
     finally:

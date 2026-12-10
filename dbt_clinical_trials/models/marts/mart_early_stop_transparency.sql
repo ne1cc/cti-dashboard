@@ -9,7 +9,6 @@ with stopped_trials as (
     select
         d.trial_key,
         d.nct_id,
-        d.indication_profile_id,
         d.current_overall_status as overall_status,
         d.why_stopped,
         cast(coalesce(
@@ -30,14 +29,12 @@ with stopped_trials as (
 
 select
     {{ generate_surrogate_key([
-        'indication_profile_id',
         'condition_group',
         'sponsor_class',
         "coalesce(cast(stopped_year as varchar), '__null__')",
         'overall_status',
         "coalesce(why_stopped, '__none__')",
     ]) }} as early_stop_key,
-    indication_profile_id,
     condition_group,
     sponsor_class,
     stopped_year,
@@ -47,7 +44,6 @@ select
     string_agg(distinct nct_id, ', ' order by nct_id) as contributing_nct_ids
 from stopped_trials
 group by
-    indication_profile_id,
     condition_group,
     sponsor_class,
     stopped_year,

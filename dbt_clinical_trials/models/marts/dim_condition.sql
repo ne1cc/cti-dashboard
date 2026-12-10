@@ -8,7 +8,7 @@
 -- and NSCLC taxonomies can map the same raw condition to different groups, so
 -- a shared trial_count would be wrong on both profiles' rows.
 with current_runs as (
-    select ingestion_run_id, indication_profile_id, nct_id
+    select ingestion_run_id, nct_id
     from {{ ref('int_current_trial_status') }}
 ),
 
@@ -17,7 +17,6 @@ current_conditions as (
     from {{ ref('stg_trial_conditions') }} c
     inner join current_runs r
         on c.ingestion_run_id = r.ingestion_run_id
-        and c.indication_profile_id = r.indication_profile_id
         and c.nct_id = r.nct_id
     where c.condition_normalized is not null
 ),
@@ -27,7 +26,6 @@ current_conditions as (
 group_nodes as (
     select
         'group:' || condition_group as node_id,
-        indication_profile_id,
         condition_group as node_label,
         cast(null as varchar) as mesh_id,
         false as is_ancestor,
@@ -40,7 +38,7 @@ group_nodes as (
         end as mapping_source,
         count(distinct nct_id) as trial_count
     from current_conditions
-    group by indication_profile_id, condition_group
+    group by condition_group
 ),
 
 -- Registry MeSH nodes, direct terms and ancestor closure alike
@@ -49,7 +47,6 @@ group_nodes as (
 -- split nodes; deterministic label chosen from the latest run (Issue #52 review).
 current_mesh_rows as (
     select
-        s.indication_profile_id,
         s.mesh_id,
         s.mesh_term,
         s.is_ancestor,
@@ -58,18 +55,15 @@ current_mesh_rows as (
     from {{ ref('stg_trial_condition_mesh') }} s
     inner join current_runs r
         on s.ingestion_run_id = r.ingestion_run_id
-        and s.indication_profile_id = r.indication_profile_id
         and s.nct_id = r.nct_id
 ),
 
 mesh_labels as (
     select
-        indication_profile_id,
         mesh_id,
         mesh_term as node_label
     from current_mesh_rows
     qualify row_number() over (
-        partition by indication_profile_id, mesh_id
         order by ingestion_run_id desc, mesh_term asc
     ) = 1
 ),
@@ -77,7 +71,6 @@ mesh_labels as (
 mesh_nodes as (
     select
         c.mesh_id as node_id,
-        c.indication_profile_id,
         l.node_label,
         c.mesh_id,
         bool_and(c.is_ancestor) as is_ancestor,
@@ -88,9 +81,8 @@ mesh_nodes as (
         count(distinct c.nct_id) as trial_count
     from current_mesh_rows c
     inner join mesh_labels l
-        on c.indication_profile_id = l.indication_profile_id
-        and c.mesh_id = l.mesh_id
-    group by c.indication_profile_id, c.mesh_id, l.node_label
+        on c.mesh_id = l.mesh_id
+    group by c.mesh_id, l.node_label
 ),
 
 nodes as (
@@ -100,9 +92,7 @@ nodes as (
 )
 
 select
-    {{ generate_surrogate_key(['indication_profile_id', 'node_id']) }}
-        as condition_key,
-    indication_profile_id,
+    {{ generate_surrogate_key(['node_id']) }} as condition_key,
     {{ generate_surrogate_key(['node_id']) }} as registry_condition_key,
     node_id,
     node_label as condition_normalized,

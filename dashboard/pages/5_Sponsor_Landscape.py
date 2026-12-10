@@ -97,7 +97,6 @@ st.dataframe(
     width="content",
     column_config={
         "lead_sponsor": st.column_config.TextColumn("Lead sponsor", width="large"),
-        "indication_profile_id": None,
         "phase_mix": st.column_config.TextColumn("Recruiting study phases"),
         "recruiting_trial_count": st.column_config.NumberColumn(
             "Recruiting Trials", format="%d", help="Actively recruiting protocols"

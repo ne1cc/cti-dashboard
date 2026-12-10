@@ -31,7 +31,6 @@ from tests.test_dbt_fixture_build import _rows
 # mart_trial_similarity_reference.sql.
 _SIMILARITY_COLUMNS = [
     "trial_similarity_key",
-    "indication_profile_id",
     "nct_id_a",
     "nct_id_b",
     "similarity_score",
@@ -74,21 +73,20 @@ def _expected_sql() -> str:
         select r.*
         from main_marts.mart_trial_similarity_reference r
         semi join main_intermediate.int_similarity_candidates c
-            on r.indication_profile_id = c.indication_profile_id
-            and r.nct_id_a = c.nct_id_a
+            on r.nct_id_a = c.nct_id_a
             and r.nct_id_b = c.nct_id_b
     ),
     reranked as (
         select *,
             row_number() over (
-                partition by indication_profile_id, nct_id_a
+                partition by nct_id_a
                 order by similarity_score desc, nct_id_b
             ) as expected_rank
         from expected
     ),
     expected_top25 as (
         select
-            trial_similarity_key, indication_profile_id, nct_id_a, nct_id_b,
+            trial_similarity_key, nct_id_a, nct_id_b,
             similarity_score, expected_rank as similarity_rank,
             same_condition, weight_same_condition, weighted_same_condition,
             same_phase, weight_same_phase, weighted_same_phase,
@@ -149,17 +147,15 @@ def test_candidate_sets_outnumber_the_cap(
         select count(distinct bridge.nct_id)
         from main_marts.bridge_trial_condition as bridge
         inner join main_intermediate.int_trial_comparability_features as features
-            using (indication_profile_id, nct_id)
-        where bridge.indication_profile_id = 'adrd'
-          and bridge.condition_group = 'alzheimers_disease'
+            using (nct_id)
+        where bridge.condition_group = 'alzheimers_disease'
           and features.phase_normalized = 'PHASE3'
         """,
     )[0][0]
     assert alzheimers_phase3_df >= 27
     max_rank = _rows(
         similarity_equivalence_root,
-        "select max(similarity_rank) from main_marts.mart_trial_similarity "
-        "where indication_profile_id = 'adrd'",
+        "select max(similarity_rank) from main_marts.mart_trial_similarity ",
     )[0][0]
     assert max_rank == 25
 
@@ -173,13 +169,13 @@ def test_ranks_are_contiguous_per_trial(
         """
         select count(*)
         from (
-            select indication_profile_id, nct_id_a,
+            select nct_id_a,
                    count(*) as rows_n,
                    count(distinct similarity_rank) as distinct_ranks,
                    max(similarity_rank) as max_rank,
                    min(similarity_rank) as min_rank
             from main_marts.mart_trial_similarity
-            group by 1, 2
+            group by 1
         )
         where distinct_ranks != rows_n
            or max_rank != rows_n
@@ -204,7 +200,6 @@ def test_cap_drops_only_dominant_tokens(similarity_cap_root: Path) -> None:
             """
             select condition_group, count(distinct nct_id) as trial_count
             from main_marts.bridge_trial_condition
-            where indication_profile_id = 'adrd'
             group by 1
             """,
         )
@@ -219,7 +214,6 @@ def test_cap_drops_only_dominant_tokens(similarity_cap_root: Path) -> None:
         """
         select count(*)
         from main_marts.mart_trial_similarity
-        where indication_profile_id = 'adrd'
           and (nct_id_a = 'NCT00000020' or nct_id_b = 'NCT00000020')
         """,
     )[0][0]
@@ -230,7 +224,6 @@ def test_cap_drops_only_dominant_tokens(similarity_cap_root: Path) -> None:
         """
         select count(*)
         from main_marts.mart_trial_similarity_reference
-        where indication_profile_id = 'adrd'
           and (nct_id_a = 'NCT00000020' or nct_id_b = 'NCT00000020')
         """,
     )[0][0]
@@ -241,7 +234,6 @@ def test_cap_drops_only_dominant_tokens(similarity_cap_root: Path) -> None:
         """
         select count(*)
         from main_marts.mart_trial_similarity
-        where indication_profile_id = 'adrd'
           and nct_id_a = 'NCT00000006'
           and nct_id_b in ('NCT00000044', 'NCT00000045')
         """,
@@ -263,7 +255,6 @@ def test_phase_splits_a_capped_group(similarity_phase_split_root: Path) -> None:
         """
         select nct_id_a, count(*)
         from main_intermediate.int_similarity_candidates
-        where indication_profile_id = 'adrd'
           and nct_id_a in ('NCT00000020', 'NCT00000021')
         group by 1
         """,
