@@ -1,11 +1,13 @@
 -- Run-trust gate for the canonical registry Change Radar. A run may produce
 -- change events only if:
 -- (1) it is a complete whole-registry snapshot (status = 'success',
---     whole-registry profile without a condition query filter), and
+--     whole-registry profile without a condition query filter),
 -- (2) it was newly fetched: its latest page retrieval is not earlier than the
 --     run's own start. A re-used earlier snapshot carries an older
 --     retrieved_at_utc. Runs with no retrieval stamp (legacy pages) pass
---     condition (2) because it cannot be tested.
+--     condition (2) because it cannot be tested, and
+-- (3) its silver exists. A run that was never transformed has no rows to compare,
+--     so the runs on either side of it are compared with each other instead.
 -- previous_ingestion_run_id is the prior *trusted* canonical registry run
 -- ordered by the approved version clock (started_at_utc UTC).
 with run_retrieval as (
@@ -21,7 +23,7 @@ trusted as (
         s.ingestion_run_id,
         s.started_at_utc as observed_at_utc
     from {{ ref('stg_registry_trial_snapshots') }} s
-    left join run_retrieval r
+    inner join run_retrieval r
         on s.ingestion_run_id = r.ingestion_run_id
     where s.status = 'success'
       and s.profile in ('full_catalog', 'full-catalog', 'default')
