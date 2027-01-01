@@ -27,7 +27,13 @@ from src.ingest.snapshot_manifest import (
     write_manifest,
     write_summary,
 )
-from src.transform.build_silver_entities import PresetSource, build_silver_for_run
+from src.transform.build_silver_entities import (
+    ALL_ENTITY_NAMES,
+    PresetSource,
+    build_silver_for_run,
+    previous_snapshot_id,
+    run_transform,
+)
 from src.transform.flatten_studies import dig, extract_condition_mesh
 from src.transform.silver_stats import load_transform_stats
 from src.utils.dates import utc_now
@@ -95,16 +101,48 @@ def registry_run_is_incremental(registry: IndicationProfile, full_refresh: bool)
 
     A weekly refresh fetches only studies changed since the last successful run
     (a whole-registry snapshot is ~5 GB); the first run, an explicit
-    `full_refresh`, or a newest run without MeSH terms (written before presets
-    existed, so no preset can be derived from it or from an increment on it)
-    pulls everything.
+    `full_refresh`, or a newest run that cannot serve as a base pulls everything.
+    It cannot when it lacks MeSH terms (written before presets existed, so no
+    preset can be derived from it or from an increment on it) or complete registry
+    silver (never transformed, or its transform failed), which an increment
+    carries unchanged studies forward from.
     """
     if full_refresh:
         return False
-    successes = [
-        m for m in load_manifests(registry.config.paths.bronze_manifests) if m.status == "success"
-    ]
-    return bool(successes) and _carries_mesh(max(successes, key=lambda m: m.started_at_utc))
+    newest = _newest_success(registry)
+    if newest is None or not _carries_mesh(newest):
+        return False
+    # No current run to exclude yet, so "" asks for the newest complete snapshot.
+    base = previous_snapshot_id(registry.config, "", entities=ALL_ENTITY_NAMES)
+    return base == newest.ingestion_run_id
+
+
+def _newest_success(registry: IndicationProfile) -> IngestionManifest | None:
+    """Newest successful registry-wide run, or None before the first one."""
+    return max(
+        (
+            m
+            for m in load_manifests(registry.config.paths.bronze_manifests)
+            if m.status == "success"
+        ),
+        key=lambda m: m.started_at_utc,
+        default=None,
+    )
+
+
+def transform_registry_run(registry: IndicationProfile) -> list[str]:
+    """Build the newest registry-wide run's own silver, the canonical `registry_*` source.
+
+    Contract:
+    - Returns the run id when silver was built, empty when it already existed or
+      no registry run succeeded yet.
+    - Older runs without silver are left alone: their pages may be pruned, and
+      `registry_run_is_incremental` answers a missing base with a full pull.
+    """
+    newest = _newest_success(registry)
+    if newest is None:
+        return []
+    return run_transform(run_id=newest.ingestion_run_id, profile=registry)
 
 
 def pending_source_runs(

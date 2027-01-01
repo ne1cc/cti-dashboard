@@ -169,6 +169,29 @@ def test_silver_asset_contains_a_raised_derive_error_and_attempts_the_rest(
     assert "Transform failed for: adrd: Bronze pages missing" in error.message
 
 
+def test_silver_asset_registry_transform_failure_still_derives_presets(
+    project_root_tmp, monkeypatch
+) -> None:
+    derived: list[str] = []
+
+    def failing(registry_profile):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr("src.orchestration.assets.silver.transform_registry_run", failing)
+    monkeypatch.setattr(
+        "src.orchestration.assets.silver.derive_preset_runs",
+        lambda registry_profile, preset: derived.append(preset.profile_id) or [],
+    )
+    result = materialize(assets=[silver_entities], raise_on_error=False)
+
+    assert not result.success
+    assert derived == _refreshable_profile_ids()
+    error = result.get_step_failure_events()[0].step_failure_data.error
+    while error.cause is not None:
+        error = error.cause
+    assert "full_catalog: disk full" in error.message
+
+
 def test_silver_asset_refuses_an_empty_registry(project_root_tmp, monkeypatch) -> None:
     """Its sibling `ctg_raw_pages` refuses to report success with nothing to do,
     and `_refreshable_or_fail()` exists because "every check would pass vacuously".
@@ -441,6 +464,9 @@ def test_silver_asset_derives_every_preset(project_root_tmp, monkeypatch) -> Non
         return list(processed.get(pid, []))
 
     monkeypatch.setattr("src.orchestration.assets.silver.derive_preset_runs", fake_derive)
+    monkeypatch.setattr(
+        "src.orchestration.assets.silver.transform_registry_run", lambda registry: ["reg1"]
+    )
     result = materialize(
         assets=[ctg_raw_pages, silver_entities],
         run_config={"ops": {"ctg_raw_pages": {"config": IngestParams().model_dump()}}},
@@ -453,12 +479,13 @@ def test_silver_asset_derives_every_preset(project_root_tmp, monkeypatch) -> Non
     assert set(seen) == set(_refreshable_profile_ids())
     # Both payload keys are the only operator-facing record of this fan-out.
     expected_processed = {pid: processed.get(pid, []) for pid in _refreshable_profile_ids()}
+    expected_processed["full_catalog"] = ["reg1"]
     assert (
         _materialization_payload(result, "silver_entities", "processed_runs") == expected_processed
     )
     count = _materialization_payload(result, "silver_entities", "processed_count")
-    assert count == sum(len(runs) for runs in processed.values())
-    assert count == 3
+    assert count == sum(len(runs) for runs in expected_processed.values())
+    assert count == 4
 
 
 def test_ingest_params_has_no_condition() -> None:

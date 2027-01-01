@@ -267,7 +267,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "orchestrate":
         from src.ingest.extract_studies import run_ingestion
         from src.quality.profiling import profile_run
-        from src.transform.preset_runs import derive_preset_runs, registry_run_is_incremental
+        from src.transform.preset_runs import (
+            derive_preset_runs,
+            registry_run_is_incremental,
+            transform_registry_run,
+        )
 
         # One registry-wide run is the unit of ingest; each indication profile is
         # a preset derived from it (src/transform/preset_runs.py).
@@ -309,8 +313,8 @@ def main(argv: list[str] | None = None) -> int:
             [p.profile_id for p in presets],
         )
 
-        # 1. Ingest the registry once → a failed pull stops here: every preset
-        # would derive from the same missing pages.
+        # 1. Ingest the registry once → a failed or page-capped pull stops here:
+        # the registry and every preset would be built from missing pages.
         try:
             log.info("→ [{}] ingesting…", registry_profile.profile_id)
             manifest = run_ingestion(
@@ -325,13 +329,25 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             log.error("[{}] failed: {}", registry_profile.profile_id, exc)
             return 1
-        if manifest.status == "failed":
-            log.error("[{}] ingestion failed: {}", registry_profile.profile_id, manifest.error)
+        if manifest.status != "success":
+            log.error(
+                "[{}] ingestion ended {}: {}",
+                registry_profile.profile_id,
+                manifest.status,
+                manifest.error,
+            )
             return 1
 
-        # 2. Derive each preset → one preset's failure must not cost the others
-        # their silver; the exit code still reports it.
+        # 2. Build the registry's own silver, then derive each preset → one
+        # failure must not cost the others their silver; the exit code reports it.
         failed: list[str] = []
+        try:
+            log.info("→ [{}] transforming the registry run…", registry_profile.profile_id)
+            for run_id in transform_registry_run(registry_profile):
+                profile_run(run_id, config=registry_profile.config)
+        except Exception as exc:
+            log.error("[{}] failed: {}", registry_profile.profile_id, exc)
+            failed.append(registry_profile.profile_id)
         for preset in presets:
             pid = preset.profile_id
             try:

@@ -3,16 +3,16 @@
 from dagster import AssetExecutionContext, MaterializeResult, MetadataValue, asset
 
 from src.profiles import get_registry
-from src.transform.preset_runs import derive_preset_runs
+from src.transform.preset_runs import derive_preset_runs, transform_registry_run
 
 
 @asset(
     name="silver_entities",
     deps=["ctg_raw_pages"],
     description=(
-        "Flattened, normalized silver Parquet entities for each refreshable "
-        "indication preset, selected from every registry-wide run it has not "
-        "been derived from yet."
+        "Flattened, normalized silver Parquet entities for the newest registry-wide run, "
+        "and for each refreshable indication preset, selected from every registry-wide "
+        "run it has not been derived from yet."
     ),
 )
 def silver_entities(context: AssetExecutionContext) -> MaterializeResult[None]:
@@ -30,6 +30,10 @@ def silver_entities(context: AssetExecutionContext) -> MaterializeResult[None]:
         )
     processed_by_profile: dict[str, list[str]] = {}
     failures: list[str] = []
+    try:
+        processed_by_profile[registry_profile.profile_id] = transform_registry_run(registry_profile)
+    except Exception as exc:
+        failures.append(f"{registry_profile.profile_id}: {exc}")
     for indication_profile in profiles:
         pid = indication_profile.profile_id
         try:
@@ -47,7 +51,7 @@ def silver_entities(context: AssetExecutionContext) -> MaterializeResult[None]:
     if failures:
         raise RuntimeError("Transform failed for: " + "; ".join(failures))
     total = sum(len(runs) for runs in processed_by_profile.values())
-    context.log.info(f"Derived {total} run(s) across {len(processed_by_profile)} preset(s)")
+    context.log.info(f"Built {total} run(s) across {len(processed_by_profile)} profile(s)")
     return MaterializeResult(
         metadata={
             "processed_runs": MetadataValue.json(processed_by_profile),
