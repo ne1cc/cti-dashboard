@@ -9,32 +9,29 @@ with activity as (
 sponsor_counts as (
     select
         snapshot_date,
-        indication_profile_id,
         condition_group,
         state_normalized,
         phase_normalized,
         lead_sponsor_normalized,
         count(distinct nct_id) as sponsor_trial_count
     from activity
-    group by 1, 2, 3, 4, 5, 6
+    group by 1, 2, 3, 4, 5
 ),
 
 segment_totals as (
     select
         snapshot_date,
-        indication_profile_id,
         condition_group,
         state_normalized,
         phase_normalized,
         sum(sponsor_trial_count) as segment_trial_count,
         count(distinct lead_sponsor_normalized) as sponsor_count
     from sponsor_counts
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 3, 4
 )
 
 select
     t.snapshot_date,
-    t.indication_profile_id,
     t.condition_group,
     t.state_normalized,
     t.phase_normalized,
@@ -48,7 +45,7 @@ select
 from segment_totals t
 inner join sponsor_counts c
     using (
-        snapshot_date, indication_profile_id, condition_group,
+        snapshot_date, condition_group,
         state_normalized, phase_normalized
     )
-group by 1, 2, 3, 4, 5, 6, 7
+group by 1, 2, 3, 4, 5, 6

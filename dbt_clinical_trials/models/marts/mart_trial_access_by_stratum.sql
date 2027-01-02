@@ -19,7 +19,6 @@ with strata as (
 )
 
 select
-    indication_profile_id,
     mesh_id,
     any_value(condition_label) as condition_label,
     stratum_type,
@@ -43,4 +42,4 @@ select
     any_value(coverage_confidence) as coverage_confidence,
     any_value(access_basis) as access_basis
 from strata
-group by indication_profile_id, mesh_id, stratum_type, stratum_value
+group by mesh_id, stratum_type, stratum_value

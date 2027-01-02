@@ -8,7 +8,6 @@
 -- profiles"). Fixture warehouses enable it with
 -- var('build_similarity_reference'); nothing in the deployed graph may.
 -- Deterministic trial-pair comparability. Grain: one row per
--- (indication_profile_id, nct_id_a, nct_id_b) pair, where nct_id_b is one of
 -- nct_id_a's top-25 most comparable trials within that profile's query scope.
 -- A structural/design comparability signal --
 -- NOT a claim of clinical equivalence, and NOT itself a competition or
@@ -25,7 +24,6 @@ with weights as (
 
 pairs as (
     select
-        a.indication_profile_id as indication_profile_id,
         a.nct_id as nct_id_a,
         b.nct_id as nct_id_b,
         a.phase_normalized as a_phase, b.phase_normalized as b_phase,
@@ -54,7 +52,6 @@ pairs as (
     from {{ ref('int_trial_comparability_features') }} a
     inner join {{ ref('int_trial_comparability_features') }} b
         on a.nct_id != b.nct_id
-        and a.indication_profile_id = b.indication_profile_id
 ),
 
 scored as (
@@ -76,14 +73,13 @@ scored as (
 
 select
     {{ generate_surrogate_key([
-        'indication_profile_id', 'nct_id_a', 'nct_id_b',
+        'nct_id_a', 'nct_id_b',
     ]) }} as trial_similarity_key,
-    indication_profile_id,
     nct_id_a,
     nct_id_b,
     similarity_score,
     row_number() over (
-        partition by indication_profile_id, nct_id_a
+        partition by nct_id_a
         order by similarity_score desc, nct_id_b
     ) as similarity_rank,
     {% for c in similarity_components() %}

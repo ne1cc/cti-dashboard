@@ -16,14 +16,13 @@
 -- condition groups), and similarity explicitly filters mesh_id is null so
 -- its scoring, pair discovery, and weighting remain unchanged.
 with current_trials as (
-    select nct_id, indication_profile_id, ingestion_run_id
+    select nct_id, ingestion_run_id
     from {{ ref('int_current_trial_status') }}
 ),
 
 group_nodes as (
     select
         m.nct_id,
-        m.indication_profile_id,
         'group:' || m.condition_group as node_id,
         m.condition_group,
         cast(null as varchar) as mesh_id,
@@ -35,14 +34,12 @@ group_nodes as (
     from {{ ref('int_trial_condition_mapping') }} m
     inner join current_trials c
         on m.ingestion_run_id = c.ingestion_run_id
-        and m.indication_profile_id = c.indication_profile_id
         and m.nct_id = c.nct_id
 ),
 
 mesh_nodes as (
     select
         s.nct_id,
-        s.indication_profile_id,
         s.mesh_id as node_id,
         s.mesh_term as condition_group,
         s.mesh_id,
@@ -54,7 +51,6 @@ mesh_nodes as (
     from {{ ref('stg_trial_condition_mesh') }} s
     inner join current_trials c
         on s.ingestion_run_id = c.ingestion_run_id
-        and s.indication_profile_id = c.indication_profile_id
         and s.nct_id = c.nct_id
 ),
 
@@ -66,16 +62,15 @@ nodes as (
 
 select
     {{ generate_surrogate_key([
-        'nct_id', 'indication_profile_id', 'node_id',
+        'nct_id', 'node_id',
     ]) }} as trial_condition_key,
-    {{ generate_surrogate_key(['nct_id', 'indication_profile_id']) }}
+    {{ generate_surrogate_key(['nct_id']) }}
         as trial_key,
     {{ generate_surrogate_key(['nct_id']) }} as registry_trial_key,
-    {{ generate_surrogate_key(['indication_profile_id', 'node_id']) }}
+    {{ generate_surrogate_key(['node_id']) }}
         as condition_key,
     {{ generate_surrogate_key(['node_id']) }} as registry_condition_key,
     nct_id,
-    indication_profile_id,
     node_id,
     condition_group,
     mesh_id,

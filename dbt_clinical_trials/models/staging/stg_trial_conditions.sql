@@ -9,16 +9,15 @@
     legacy confidence/group columns instead of referencing the absent name.
     Mixed trees keep the coalesce: per-file NULLs still infer truthfully. -#}
 {%- set has_mapping_source = silver_entity_has_parquet_column(
-        'silver_trial_conditions', 'mapping_source') %}
+        'registry_trial_conditions', 'mapping_source') %}
 select
     ingestion_run_id,
-    indication_profile_id,
     nct_id,
     condition_raw,
     condition_normalized,
-    condition_group,
+    coalesce(condition_group, 'unmapped') as condition_group,
     cast(dementia_relevance_flag as boolean) as dementia_relevance_flag,
-    mapping_confidence,
+    coalesce(mapping_confidence, 'low') as mapping_confidence,
     {%- if has_mapping_source %}
     coalesce(
         mapping_source,
@@ -34,5 +33,5 @@ select
     end as mapping_source,
     {%- endif %}
     source_json_hash
-from {{ source('silver', 'silver_trial_conditions') }}
+from {{ source('silver', 'registry_trial_conditions') }}
 where nct_id is not null

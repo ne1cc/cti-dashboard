@@ -14,39 +14,34 @@
 -- Incident-case burdens (NSCLC) and prevalent-case burdens (diabetes) differ in
 -- kind; compare rates only within one condition.
 with current_trials as (
-    select ingestion_run_id, indication_profile_id, nct_id
     from {{ ref('int_current_trial_status') }}
     where overall_status = 'RECRUITING' and active_in_latest_snapshot_flag
 ),
 
 trial_states as (
     select distinct
-        c.indication_profile_id,
         c.nct_id,
         g.state_normalized as state_code
     from current_trials c
     inner join {{ ref('int_geography_normalized') }} g
         on c.ingestion_run_id = g.ingestion_run_id
-        and c.indication_profile_id = g.indication_profile_id
         and c.nct_id = g.nct_id
 ),
 
 node_states as (
     select
-        b.indication_profile_id,
         b.mesh_id,
         s.state_code,
         count(distinct b.nct_id) as recruiting_trial_count
     from {{ ref('bridge_trial_condition') }} b
     inner join trial_states s
-        on b.indication_profile_id = s.indication_profile_id
-        and b.nct_id = s.nct_id
+        on b.nct_id = s.nct_id
     where b.mesh_id is not null
-    group by 1, 2, 3
+    group by 1, 2
 ),
 
 node_labels as (
-    select indication_profile_id, mesh_id, condition_normalized as condition_label
+    select mesh_id, condition_normalized as condition_label
     from {{ ref('dim_condition') }}
     where mesh_id is not null
 ),
@@ -80,7 +75,6 @@ state_burden as (
 )
 
 select
-    n.indication_profile_id,
     n.mesh_id,
     l.condition_label,
     n.state_code,
@@ -112,7 +106,7 @@ select
     end as denominator_label
 from node_states n
 left join node_labels l
-    on n.indication_profile_id = l.indication_profile_id and n.mesh_id = l.mesh_id
+    on n.mesh_id = l.mesh_id
 left join state_pop p on n.state_code = p.state_code
 left join {{ ref('condition_burden_map') }} m on n.mesh_id = m.mesh_id
 left join state_burden b

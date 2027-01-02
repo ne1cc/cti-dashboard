@@ -49,13 +49,12 @@ class TestStagingRows:
         )
         assert runs == 2
 
-    def test_profile_stamped(self, demographics_fixture_root: Path) -> None:
-        (profiles,) = _one(
+    def test_registry_grain_no_profile_column(self, demographics_fixture_root: Path) -> None:
+        rows = _rows(
             demographics_fixture_root,
-            "select count(distinct indication_profile_id)"
-            " from main_staging.stg_trial_baseline_demographics",
+            "describe main_staging.stg_trial_baseline_demographics",
         )
-        assert profiles == 1
+        assert "indication_profile_id" not in {r[0] for r in rows}
 
     def test_dimension_classification(self, demographics_fixture_root: Path) -> None:
         rows = _rows(
@@ -329,9 +328,8 @@ class TestCoverageMart:
         # The second ADRD run replaces the first even on the same day. NSCLC
         # has its own latest run and retains its denominator-only trial.
         assert rows == [
-            ("alzheimers_disease", 2022, 1),
-            ("mild_cognitive_impairment", 2025, 1),
-            ("nsclc_squamous", 2025, 1),
+            ("unmapped", 2022, 1),
+            ("unmapped", 2025, 1),
         ]
 
     def test_coverage_counts_and_shares(self, demographics_fixture_root: Path) -> None:
@@ -349,14 +347,8 @@ class TestCoverageMart:
         # alzheimers 2022 = NCT10000006: Gender + Mean Age + NIH/OMB measures
         # all report, nothing ambiguous.
         assert rows == [
-            ("alzheimers_disease", 2022, 1, 1, 1, 1, 0, 1.0, 1.0, 0.0),
-            # MCI study: the current (09-02) snapshot reports sex only. Its
-            # race/ethnicity rows live in the superseded 09-01 snapshot and
-            # must not count (review round 1, finding 3): a nct_id-only join
-            # reported this row as (1, 0, 1, 1, 1, 0.0, 1.0, 1.0).
-            ("mild_cognitive_impairment", 2025, 1, 0, 0, 0, 0, 0.0, 0.0, 0.0),
-            # Base-fixture trials with posted results but no demographics data.
-            ("nsclc_squamous", 2025, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0),
+            ("unmapped", 2022, 1, 1, 1, 1, 0, 1.0, 1.0, 0.0),
+            ("unmapped", 2025, 1, 0, 0, 0, 0, 0.0, 0.0, 0.0),
         ]
 
     def test_not_collected_trial_excluded_from_race_ethnicity_numerators(

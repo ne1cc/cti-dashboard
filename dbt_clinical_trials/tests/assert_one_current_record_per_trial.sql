@@ -1,6 +1,5 @@
 -- Exactly one current record per (profile, trial) in fct_trial_snapshot.
 --
--- The (indication_profile_id, nct_id) pairs are enumerated from the whole fact
 -- and left joined to the current rows, so a profile left with ZERO current
 -- records is a failure here. The form this replaces -- `having count(*) > 1`
 -- over a `where current_record_flag` filter -- could only ever catch
@@ -20,22 +19,21 @@
 -- returns 10 rows -- every `oncology_nsclc` pair, zero current -- and the
 -- `having count(*) > 1` form this file replaced returns none.
 with pairs as (
-    select distinct indication_profile_id, nct_id
+    select distinct nct_id
     from {{ ref('fct_trial_snapshot') }}
 ),
 
 current_counts as (
-    select indication_profile_id, nct_id, count(*) as current_record_count
+    select nct_id, count(*) as current_record_count
     from {{ ref('fct_trial_snapshot') }}
     where current_record_flag
-    group by 1, 2
+    group by 1
 )
 
 select
-    p.indication_profile_id,
     p.nct_id,
     coalesce(c.current_record_count, 0) as current_record_count
 from pairs p
 left join current_counts c
-    using (indication_profile_id, nct_id)
+    on p.nct_id = c.nct_id
 where coalesce(c.current_record_count, 0) != 1

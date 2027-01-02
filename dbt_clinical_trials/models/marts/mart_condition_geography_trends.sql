@@ -31,7 +31,6 @@ state_pop as (
 -- not by the warehouse's final depth.
 snapshot_calendar as (
     select distinct
-        indication_profile_id,
         snapshot_date,
         date_trunc('month', snapshot_date) as snapshot_month
     from {{ ref('fct_trial_snapshot') }}
@@ -39,27 +38,24 @@ snapshot_calendar as (
 
 month_history as (
     select
-        indication_profile_id,
         snapshot_month as activity_month,
         datediff('day', min(first_observed), max(latest_observed))
             as observed_history_days
     from (
         select
-            indication_profile_id,
             snapshot_month,
             min(snapshot_date) over running_history as first_observed,
             max(snapshot_date) over running_history as latest_observed
         from snapshot_calendar
         window running_history as (
-            partition by indication_profile_id order by snapshot_month
+            order by snapshot_month
         )
     )
-    group by 1, 2
+    group by 1
 ),
 
 monthly as (
     select
-        indication_profile_id,
         date_trunc('month', snapshot_date) as activity_month,
         condition_group,
         state_normalized,
@@ -74,7 +70,7 @@ monthly as (
         ) as newly_registered_in_month,
         count(distinct lead_sponsor_normalized) as sponsor_count
     from activity
-    group by 1, 2, 3, 4
+    group by 1, 2, 3
 ),
 
 windowed as (
@@ -88,14 +84,13 @@ windowed as (
         first_value(latest_snapshot_date) over trailing_3m as baseline_snapshot_date
     from monthly
     window trailing_3m as (
-        partition by indication_profile_id, condition_group, state_normalized
+        partition by condition_group, state_normalized
         order by activity_month
         range between interval 3 months preceding and current row
     )
 )
 
 select
-    w.indication_profile_id,
     w.activity_month,
     w.condition_group,
     {{ generate_surrogate_key(["'group:' || w.condition_group"]) }} as registry_condition_key,
@@ -127,7 +122,6 @@ select
     end as recruiting_trials_per_100k
 from windowed w
 inner join month_history h
-    on h.indication_profile_id = w.indication_profile_id
-    and h.activity_month = w.activity_month
+    on h.activity_month = w.activity_month
 left join state_pop sp
     on w.state_normalized = sp.state_code

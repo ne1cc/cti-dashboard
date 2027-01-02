@@ -13,18 +13,16 @@ conditions as (
 state_sites as (
     select
         ingestion_run_id,
-        indication_profile_id,
         nct_id,
         state_normalized,
         count(distinct facility_normalized || '|' || coalesce(city_normalized, ''))
             as listed_site_count_in_state
     from {{ ref('int_geography_normalized') }}
-    group by 1, 2, 3, 4
+    group by 1, 2, 3
 )
 
 select
     h.snapshot_date,
-    h.indication_profile_id,
     h.ingestion_run_id,
     h.nct_id,
     c.condition_group,
@@ -48,9 +46,7 @@ select
 from history h
 inner join conditions c
     on h.ingestion_run_id = c.ingestion_run_id
-    and h.indication_profile_id = c.indication_profile_id
     and h.nct_id = c.nct_id
 inner join state_sites s
     on h.ingestion_run_id = s.ingestion_run_id
-    and h.indication_profile_id = s.indication_profile_id
     and h.nct_id = s.nct_id

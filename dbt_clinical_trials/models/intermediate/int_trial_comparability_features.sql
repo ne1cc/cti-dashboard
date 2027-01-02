@@ -3,14 +3,13 @@
 -- another trial. Presentation-neutral -- assembles inputs only;
 -- mart_trial_similarity does the actual pairwise scoring.
 with current_trials as (
-    select ingestion_run_id, indication_profile_id, nct_id
+    select ingestion_run_id, nct_id
     from {{ ref('int_current_trial_status') }}
 ),
 
 trial_fields as (
     select
         t.nct_id,
-        t.indication_profile_id,
         t.phase_normalized,
         t.study_type,
         t.allocation,
@@ -31,7 +30,6 @@ trial_fields as (
     from {{ ref('stg_trials') }} t
     inner join current_trials c
         on t.ingestion_run_id = c.ingestion_run_id
-        and t.indication_profile_id = c.indication_profile_id
         and t.nct_id = c.nct_id
 ),
 
@@ -44,44 +42,39 @@ trial_fields as (
 -- so pair discovery and weighting remain stable (Issue #52 review).
 conditions as (
     select
-        indication_profile_id,
         nct_id,
         list(distinct condition_group) as condition_groups
     from {{ ref('bridge_trial_condition') }}
     where mesh_id is null
-    group by 1, 2
+    group by 1
 ),
 
 interventions as (
     select
-        i.indication_profile_id,
         i.nct_id,
         list(distinct i.intervention_type) as intervention_types
     from {{ ref('stg_trial_interventions') }} i
     inner join current_trials c
         on i.ingestion_run_id = c.ingestion_run_id
-        and i.indication_profile_id = c.indication_profile_id
         and i.nct_id = c.nct_id
     where i.intervention_type is not null
-    group by 1, 2
+    group by 1
 ),
 
 latest_site_snapshot as (
-    select indication_profile_id, max(snapshot_date) as snapshot_date
+    select max(snapshot_date) as snapshot_date
     from {{ ref('fct_trial_site') }}
-    group by 1
 ),
 
 geography as (
     select
-        f.indication_profile_id,
         f.nct_id,
         list(distinct f.state_normalized) as states
     from {{ ref('fct_trial_site') }} f
     inner join latest_site_snapshot ls
-        using (indication_profile_id, snapshot_date)
+        using (snapshot_date)
     where f.state_normalized is not null
-    group by 1, 2
+    group by 1
 )
 
 select
@@ -91,8 +84,8 @@ select
     coalesce(g.states, []) as states
 from trial_fields tf
 left join conditions co
-    on tf.nct_id = co.nct_id and tf.indication_profile_id = co.indication_profile_id
+    on tf.nct_id = co.nct_id
 left join interventions iv
-    on tf.nct_id = iv.nct_id and tf.indication_profile_id = iv.indication_profile_id
+    on tf.nct_id = iv.nct_id
 left join geography g
-    on tf.nct_id = g.nct_id and tf.indication_profile_id = g.indication_profile_id
+    on tf.nct_id = g.nct_id

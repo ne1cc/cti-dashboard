@@ -9,17 +9,15 @@
 -- mart-emitted helper, so weakening the model's guard turns this red.
 with segment_month_snapshots as (
     select
-        indication_profile_id,
         condition_group,
         state_normalized,
         date_trunc('month', snapshot_date) as activity_month,
         max(snapshot_date) as latest_snapshot_date
     from {{ ref('int_condition_geography_activity') }}
-    group by 1, 2, 3, 4
+    group by 1, 2, 3
 ),
 windowed as (
     select
-        t.indication_profile_id,
         t.condition_group,
         t.state_normalized,
         t.activity_month,
@@ -30,18 +28,15 @@ windowed as (
         first_value(m.latest_snapshot_date) over trailing_3m as baseline_snapshot_date
     from {{ ref('mart_condition_geography_trends') }} t
     inner join segment_month_snapshots m
-        on m.indication_profile_id = t.indication_profile_id
-        and m.condition_group = t.condition_group
+        on m.condition_group = t.condition_group
         and coalesce(m.state_normalized, '') = coalesce(t.state_normalized, '')
         and m.activity_month = t.activity_month
     window trailing_3m as (
-        partition by t.indication_profile_id, t.condition_group, t.state_normalized
         order by t.activity_month
         range between interval 3 months preceding and current row
     )
 )
 select
-    indication_profile_id,
     condition_group,
     state_normalized,
     activity_month,

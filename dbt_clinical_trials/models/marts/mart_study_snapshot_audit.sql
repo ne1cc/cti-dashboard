@@ -1,7 +1,7 @@
 -- Grain: profile x immutable successful snapshot x NCT ID.
 -- Enrollment stays at study grain; no location join can apportion it.
 with geography as (
-    select indication_profile_id, snapshot_id, nct_id,
+    select snapshot_id, nct_id,
         count(*) as recorded_location_count,
         count(*) filter (where usable_geography_flag) as usable_location_count,
         count(*) filter (where country is null or trim(country) = ''
@@ -10,7 +10,7 @@ with geography as (
         count(*) filter (where facility_name is null or trim(facility_name) = '')
             as missing_facility_location_count
     from {{ ref('stg_trial_locations') }}
-    group by indication_profile_id, snapshot_id, nct_id
+    group by snapshot_id, nct_id
 ), observations as (
     select t.* exclude (snapshot_date),
         s.snapshot_date,
@@ -45,8 +45,7 @@ with geography as (
     join {{ ref('stg_trial_snapshots') }} s
         on t.ingestion_run_id = s.ingestion_run_id and s.status = 'success'
     left join geography g
-        on t.indication_profile_id = g.indication_profile_id
-        and t.snapshot_id = g.snapshot_id and t.nct_id = g.nct_id
+        on t.snapshot_id = g.snapshot_id and t.nct_id = g.nct_id
 ), clocks as (
     select *,
         date_diff('day', posted_update_date, snapshot_date) as posted_update_age_days,
@@ -56,9 +55,9 @@ with geography as (
     from observations
 )
 select
-    {{ generate_surrogate_key(['indication_profile_id', 'snapshot_id', 'nct_id']) }} as study_audit_key,
+    {{ generate_surrogate_key(['snapshot_id', 'nct_id']) }} as study_audit_key,
     {{ generate_surrogate_key(['nct_id']) }} as registry_trial_key,
-    indication_profile_id, snapshot_id, ingestion_run_id, nct_id,
+    snapshot_id, ingestion_run_id, nct_id,
     'https://clinicaltrials.gov/study/' || nct_id as registry_url,
     brief_title, study_type, overall_status, phase_normalized, lead_sponsor_name,
     snapshot_date, snapshot_started_at_utc, snapshot_ended_at_utc, retrieved_at_utc,

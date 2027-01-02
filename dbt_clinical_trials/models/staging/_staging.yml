@@ -15,19 +15,12 @@ models:
           Manifest field naming the profile that produced the run. Aliased to
           indication_profile_id in stg_trial_snapshots.sql so the rest of the
           project uses one vocabulary.
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trials
     description: One row per profile + NCT ID + ingestion run, retaining raw record provenance.
     columns:
       - name: nct_id
         tests: [not_null]
       - name: ingestion_run_id
-        tests: [not_null]
-      - name: indication_profile_id
-        description: Indication profile that produced this run (e.g. adrd, oncology_nsclc).
         tests: [not_null]
       - name: source_json_hash
         tests: [not_null]
@@ -106,10 +99,6 @@ models:
         tests:
           - accepted_values:
               values: [yaml_overlay, text_fallback]
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trial_condition_mesh
     description: >
       One row per profile + NCT ID + run + MeSH browse identity (Issue #52).
@@ -128,16 +117,7 @@ models:
           False for terms applied directly to the record, true for terms
           reached through the registry-supplied ancestor closure.
         tests: [not_null]
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trial_interventions
-    columns:
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trial_arms
     description: One row per profile + NCT ID + run + original zero-based arm group ordinal; registry text stored verbatim.
     columns:
@@ -158,10 +138,6 @@ models:
                 severity: warn
       - name: intervention_names
         description: Registry interventionNames list for the arm, stored verbatim.
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trial_sponsors
     columns:
       - name: nct_id
@@ -170,19 +146,11 @@ models:
         tests:
           - accepted_values:
               values: [lead_sponsor, collaborator]
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trial_locations
     description: One row per profile + NCT ID + run + original recorded-location ordinal.
     columns:
       - name: nct_id
         tests: [not_null]
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trial_outcomes
     columns:
       - name: nct_id
@@ -191,10 +159,6 @@ models:
         tests:
           - accepted_values:
               values: [primary, secondary, other]
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trial_baseline_demographics
     description: >
       One row per profile + NCT ID + baseline measure + class + category + group
@@ -240,10 +204,6 @@ models:
         tests:
           - accepted_values:
               values: [high, medium, low]
-      - name: indication_profile_id
-        description: Indication profile that produced this run; staging is where the column becomes mandatory.
-        tests: [not_null]
-
   - name: stg_trial_contacts
     description: Deliberately empty (privacy guardrail) — contacts are never extracted.
 

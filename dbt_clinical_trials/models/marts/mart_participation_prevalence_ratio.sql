@@ -23,17 +23,15 @@
 -- understates trial-to-trial variation; read it as a floor on the uncertainty.
 -- The burden vintage describes the whole table, not each completion window.
 with latest_runs as (
-    select ingestion_run_id, indication_profile_id
     from {{ ref('stg_trial_snapshots') }}
     where status = 'success'
     qualify row_number() over (
-        partition by indication_profile_id order by started_at_utc desc, ingestion_run_id desc
+        order by started_at_utc desc, ingestion_run_id desc
     ) = 1
 ),
 
 scope as (
     select
-        t.indication_profile_id,
         t.ingestion_run_id,
         t.nct_id,
         b.mesh_id,
@@ -41,10 +39,8 @@ scope as (
     from {{ ref('stg_trials') }} t
     inner join latest_runs c
         on t.ingestion_run_id = c.ingestion_run_id
-        and t.indication_profile_id = c.indication_profile_id
     inner join {{ ref('bridge_trial_condition') }} b
-        on t.indication_profile_id = b.indication_profile_id
-        and t.nct_id = b.nct_id
+        on t.nct_id = b.nct_id
     where t.overall_status = 'COMPLETED'
       and t.has_results_flag
       and t.completion_date is not null
@@ -53,17 +49,15 @@ scope as (
 
 window_trials as (
     select
-        indication_profile_id,
         mesh_id,
         window_start_year,
         count(distinct nct_id) as trials_in_window_count
     from scope
-    group by 1, 2, 3
+    group by 1, 2
 ),
 
 measured as (
     select
-        indication_profile_id,
         ingestion_run_id,
         nct_id,
         measure_index,
@@ -92,7 +86,7 @@ arm_scoped as (
     where dimension is not null and group_label is not null
     qualify not is_total_group
         or not bool_or(not is_total_group) over (
-            partition by indication_profile_id, ingestion_run_id, nct_id, measure_index
+            partition by ingestion_run_id, nct_id, measure_index
         )
 ),
 
@@ -100,25 +94,23 @@ one_measure as (
     select *
     from arm_scoped
     qualify measure_index = min(measure_index) over (
-        partition by indication_profile_id, ingestion_run_id, nct_id, dimension
+        partition by ingestion_run_id, nct_id, dimension
     )
 ),
 
 trial_groups as (
     select
-        indication_profile_id,
         ingestion_run_id,
         nct_id,
         dimension,
         group_label,
         sum(participant_count) as participants
     from one_measure
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 3, 4
 ),
 
 cells as (
     select
-        s.indication_profile_id,
         s.mesh_id,
         s.window_start_year,
         g.dimension,
@@ -128,15 +120,13 @@ cells as (
         string_agg(distinct s.nct_id, ', ' order by s.nct_id) as contributing_nct_ids
     from scope s
     inner join trial_groups g
-        on s.indication_profile_id = g.indication_profile_id
-        and s.ingestion_run_id = g.ingestion_run_id
+        on s.ingestion_run_id = g.ingestion_run_id
         and s.nct_id = g.nct_id
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 3, 4
 ),
 
 dimension_totals as (
     select
-        s.indication_profile_id,
         s.mesh_id,
         s.window_start_year,
         g.dimension,
@@ -144,10 +134,9 @@ dimension_totals as (
         cast(sum(g.participants) as bigint) as dimension_participants
     from scope s
     inner join trial_groups g
-        on s.indication_profile_id = g.indication_profile_id
-        and s.ingestion_run_id = g.ingestion_run_id
+        on s.ingestion_run_id = g.ingestion_run_id
         and s.nct_id = g.nct_id
-    group by 1, 2, 3, 4
+    group by 1, 2, 3
 ),
 
 burden_shares as (
@@ -169,14 +158,13 @@ burden_shares as (
 ),
 
 node_labels as (
-    select indication_profile_id, mesh_id, condition_normalized as condition_label
+    select mesh_id, condition_normalized as condition_label
     from {{ ref('dim_condition') }}
     where mesh_id is not null
 ),
 
 joined as (
     select
-        c.indication_profile_id,
         c.mesh_id,
         l.condition_label,
         c.window_start_year,
@@ -202,16 +190,14 @@ joined as (
         d.trials_reporting_dimension_count < 3 as suppressed_flag
     from cells c
     inner join dimension_totals d
-        on c.indication_profile_id = d.indication_profile_id
-        and c.mesh_id = d.mesh_id
+        on c.mesh_id = d.mesh_id
         and c.window_start_year = d.window_start_year
         and c.dimension = d.dimension
     inner join window_trials w
-        on c.indication_profile_id = w.indication_profile_id
-        and c.mesh_id = w.mesh_id
+        on c.mesh_id = w.mesh_id
         and c.window_start_year = w.window_start_year
     left join node_labels l
-        on c.indication_profile_id = l.indication_profile_id and c.mesh_id = l.mesh_id
+        on c.mesh_id = l.mesh_id
     left join {{ ref('condition_burden_map') }} m on c.mesh_id = m.mesh_id
     left join burden_shares bs
         on m.burden_source_id = bs.burden_source_id
@@ -231,9 +217,8 @@ shared as (
 
 select
     {{ generate_surrogate_key([
-        'indication_profile_id', 'mesh_id', 'time_window', 'dimension', 'group_label',
+        'mesh_id', 'time_window', 'dimension', 'group_label',
     ]) }} as ratio_key,
-    indication_profile_id,
     mesh_id,
     condition_label,
     window_start_year,

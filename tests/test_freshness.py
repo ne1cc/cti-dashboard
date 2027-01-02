@@ -219,14 +219,14 @@ def accepted_root(freshness):
     warehouse.parent.mkdir(parents=True, exist_ok=True)
     with duckdb.connect(str(warehouse)) as con:
         con.execute("create schema main_marts")
-        con.execute(
-            "create table main_marts.dim_trial(indication_profile_id varchar, nct_id varchar)"
-        )
+        con.execute("create table main_marts.dim_trial(nct_id varchar)")
         con.execute(
             "create table main_marts.fct_trial_snapshot("
-            "indication_profile_id varchar, ingestion_run_id varchar, current_record_flag boolean)"
+            "ingestion_run_id varchar, current_record_flag boolean)"
         )
-        con.execute("create table main_marts.mart_trial_similarity(indication_profile_id varchar)")
+        con.execute("create table main_marts.mart_trial_similarity(trial_similarity_key varchar)")
+        con.execute("insert into main_marts.dim_trial values ('NCT00000001'), ('NCT00000002')")
+        con.execute("insert into main_marts.mart_trial_similarity values ('sim1')")
         for profile in profiles:
             pid, cfg = profile.profile_id, profile.config
             run_id = f"20261020T120000Z_{pid}"
@@ -250,9 +250,9 @@ def accepted_root(freshness):
             con.execute(
                 "copy (select 'NCT00000001' as nct_id) to ? (format parquet)", [str(silver)]
             )
-            con.execute("insert into main_marts.dim_trial values (?, 'NCT00000001')", [pid])
             con.execute(
-                "insert into main_marts.fct_trial_snapshot values (?, ?, true)", [pid, run_id]
+                "insert into main_marts.fct_trial_snapshot values (?, true)",
+                [run_id],
             )
     return warehouse
 
@@ -265,7 +265,7 @@ def test_success_records_actual_scope_counts_and_original_capture(freshness, acc
     assert datetime.fromisoformat(success["pipeline_completed_at_utc"]) == NOW
     assert success["source_release_at_utc"] is None
     assert set(success["profiles"]) == {"adrd", "oncology_nsclc"}
-    assert success["profiles"]["adrd"]["row_counts"]["dim_trial"] == 1
+    assert success["profiles"]["adrd"]["row_counts"]["dim_trial"] == 2
     assert datetime.fromisoformat(success["profiles"]["adrd"]["captured_at_utc"]) == (
         NOW - timedelta(days=3)
     )
@@ -277,7 +277,7 @@ def test_failed_attempt_preserves_last_success(freshness, accepted_root, failure
     before = json.loads(freshness.marker_path().read_text())["last_success"]
     if failure == "reconciliation":
         with duckdb.connect(str(accepted_root)) as con:
-            con.execute("delete from main_marts.dim_trial where indication_profile_id='adrd'")
+            con.execute("delete from main_marts.dim_trial")
     elif failure in {"missing", "failed"}:
         path = next(
             get_registry().get("adrd").config.paths.bronze_manifests.glob("manifest_*.json")
@@ -375,7 +375,7 @@ def test_success_publishes_marker_and_failed_refresh_keeps_it(freshness, accepte
     assert json.loads(published.read_text()) == json.loads(freshness.marker_path().read_text())
     before = published.read_bytes()
     with duckdb.connect(str(accepted_root)) as con:
-        con.execute("delete from main_marts.dim_trial where indication_profile_id='adrd'")
+        con.execute("delete from main_marts.dim_trial")
     assert freshness.main(["--record-success"]) == 1
     assert json.loads(freshness.marker_path().read_text())["attempt_status"] == "failed"
     assert published.read_bytes() == before

@@ -17,18 +17,11 @@
 
 select
     ingestion_run_id,
-    indication_profile_id,
     manifest_record_count,
     trial_row_count,
     distinct_trial_count
 from {{ ref('mart_data_reliability') }}
 where status = 'success'
-  and indication_profile_id not in (
-    {%- for profile_id in var('ingest_only_profiles') %}
-    '{{ profile_id }}'{{ "," if not loop.last }}
-    {%- endfor %}
-    {%- if not var('ingest_only_profiles') %} '' {%- endif %}
-  )
   and (
       not coalesce(manifest_reconciled_flag, false)
       or not coalesce(unique_nct_flag, false)

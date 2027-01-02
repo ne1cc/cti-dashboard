@@ -3,7 +3,6 @@
 -- overall_status. Counts are counts of registry listings, not patient
 -- availability.
 select
-    indication_profile_id,
     snapshot_date,
     condition_group,
     state_normalized,
@@ -22,4 +21,4 @@ select
         as flagged_record_count,
     {{ generate_surrogate_key(["'group:' || condition_group"]) }} as registry_condition_key
 from {{ ref('int_condition_geography_activity') }}
-group by 1, 2, 3, 4, 5, 6
+group by 1, 2, 3, 4, 5

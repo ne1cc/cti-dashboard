@@ -16,7 +16,6 @@
 -- counties (a bounding box discards far pairs before haversine), then joined to
 -- nodes; nothing is computed per node x county x site.
 with current_trials as (
-    select ingestion_run_id, indication_profile_id, nct_id
     from {{ ref('int_current_trial_status') }}
     where overall_status in ('RECRUITING', 'NOT_YET_RECRUITING')
         and active_in_latest_snapshot_flag
@@ -28,7 +27,6 @@ gz_place as ({{ gazetteer_place() }}),
 
 open_listings as (
     select
-        c.indication_profile_id,
         c.nct_id,
         l.ingestion_run_id,
         l.location_ordinal,
@@ -43,7 +41,6 @@ open_listings as (
     from current_trials c
     inner join {{ ref('stg_trial_locations') }} l
         on c.ingestion_run_id = l.ingestion_run_id
-        and c.indication_profile_id = l.indication_profile_id
         and c.nct_id = l.nct_id
     where l.usable_geography_flag
         and l.location_status in ('RECRUITING', 'NOT_YET_RECRUITING')
@@ -52,7 +49,6 @@ open_listings as (
 -- Registry coordinates first, then ZIP centroid, then city centroid.
 listing_coords as (
     select
-        o.indication_profile_id,
         o.nct_id,
         o.site_key,
         case
@@ -76,17 +72,17 @@ listing_coords as (
         on p.state_usps = o.state_normalized
         and (p.city_name = o.city_normalized or p.city_name_stripped = o.city_normalized)
     qualify row_number() over (
-        partition by o.indication_profile_id, o.ingestion_run_id, o.nct_id, o.location_ordinal
+        partition by o.ingestion_run_id, o.nct_id, o.location_ordinal
         order by case when z.zcta is not null then 0 else 1 end, p.latitude, p.longitude
     ) = 1
 ),
 
 -- One coordinate per physical site: the best basis wins, ties by position.
 sites as (
-    select indication_profile_id, site_key, latitude, longitude, coordinate_basis
+    select site_key, latitude, longitude, coordinate_basis
     from listing_coords
     qualify row_number() over (
-        partition by indication_profile_id, site_key
+        partition by site_key
         order by
             case coordinate_basis when 'exact' then 0 when 'zip' then 1 when 'city' then 2 else 3 end,
             latitude, longitude
@@ -94,17 +90,15 @@ sites as (
 ),
 
 node_sites as (
-    select distinct b.indication_profile_id, b.mesh_id, lc.site_key
+    select distinct b.mesh_id, lc.site_key
     from listing_coords lc
     inner join {{ ref('bridge_trial_condition') }} b
-        on lc.indication_profile_id = b.indication_profile_id
-        and lc.nct_id = b.nct_id
+        on lc.nct_id = b.nct_id
     where b.mesh_id is not null
 ),
 
 node_coverage as (
     select
-        n.indication_profile_id,
         n.mesh_id,
         count(*) as sites_total,
         count(*) filter (where s.coordinate_basis = 'exact') as sites_exact,
@@ -112,8 +106,8 @@ node_coverage as (
         count(*) filter (where s.coordinate_basis = 'city') as sites_city_approx,
         count(*) filter (where s.coordinate_basis is null) as sites_excluded
     from node_sites n
-    inner join sites s using (indication_profile_id, site_key)
-    group by 1, 2
+    inner join sites s using (site_key)
+    group by 1
 ),
 
 counties as (
@@ -144,7 +138,6 @@ counties as (
 site_county_distance as (
     select * from (
         select
-            s.indication_profile_id,
             s.site_key,
             c.county_fips,
             2 * 3958.8 * asin(sqrt(greatest(0.0, least(1.0,
@@ -164,7 +157,6 @@ site_county_distance as (
 
 node_county as (
     select
-        n.indication_profile_id,
         n.mesh_id,
         d.county_fips,
         min(d.miles) as nearest_site_miles,
@@ -172,18 +164,17 @@ node_county as (
         count(*) filter (where d.miles <= 50) as sites_within_50mi,
         count(*) as sites_within_100mi
     from node_sites n
-    inner join site_county_distance d using (indication_profile_id, site_key)
-    group by 1, 2, 3
+    inner join site_county_distance d using (site_key)
+    group by 1, 2
 ),
 
 node_labels as (
-    select indication_profile_id, mesh_id, condition_normalized as condition_label
+    select mesh_id, condition_normalized as condition_label
     from {{ ref('dim_condition') }}
     where mesh_id is not null
 )
 
 select
-    v.indication_profile_id,
     v.mesh_id,
     l.condition_label,
     c.county_fips,
@@ -224,8 +215,7 @@ select
 from node_coverage v
 cross join counties c
 left join node_county d
-    on v.indication_profile_id = d.indication_profile_id
-    and v.mesh_id = d.mesh_id
+    on v.mesh_id = d.mesh_id
     and c.county_fips = d.county_fips
 left join node_labels l
-    on v.indication_profile_id = l.indication_profile_id and v.mesh_id = l.mesh_id
+    on v.mesh_id = l.mesh_id

@@ -301,7 +301,6 @@ def flatten_study(
     source_json_hash = sha256_json(study)
     base = {
         "ingestion_run_id": ingestion_run_id,
-        "indication_profile_id": indication_profile_id,
         "nct_id": nct_id,
         "source_json_hash": source_json_hash,
         "snapshot_id": ingestion_run_id,
@@ -314,7 +313,6 @@ def flatten_study(
     trial = {
         **base,
         "ingestion_run_id": ingestion_run_id,
-        "indication_profile_id": indication_profile_id,
         "snapshot_timestamp_utc": snapshot_timestamp_utc,
         "nct_id": nct_id,
         "brief_title": identification.get("briefTitle"),

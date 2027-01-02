@@ -132,7 +132,7 @@ def test_population_rates_in_fixture_warehouse(tmp_path: Path) -> None:
             select state_normalized, recruiting_trial_count, population,
                    population_source, population_vintage, recruiting_trials_per_100k
             from main_marts.mart_condition_geography_trends
-            where indication_profile_id = 'adrd' and condition_group = 'alzheimers_disease'
+            where condition_group = 'alzheimers_disease'
             """
         ).fetchall()
     by_state = {

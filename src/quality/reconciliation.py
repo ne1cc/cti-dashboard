@@ -184,19 +184,15 @@ def warehouse_checks(cfg: ProjectConfig, profile_id: str) -> list[Reconciliation
         latest = max(success_runs, key=lambda m: m.ingestion_run_id) if success_runs else None
         silver_ids = _silver_trial_nct_ids(cfg, latest.ingestion_run_id) if latest else None
         dim_rows = con.execute(
-            "select nct_id from main_marts.dim_trial where indication_profile_id = ?",
-            [profile_id],
+            "select nct_id from main_marts.dim_trial",
         ).fetchall()
         flag_row = con.execute(
-            "select count(*) from main_marts.fct_trial_snapshot "
-            "where current_record_flag and indication_profile_id = ?",
-            [profile_id],
+            "select count(*) from main_marts.fct_trial_snapshot where current_record_flag",
         ).fetchone()
         assert flag_row is not None
         current_flags = flag_row[0]
         similarity_row = con.execute(
-            "select count(*) from main_marts.mart_trial_similarity where indication_profile_id = ?",
-            [profile_id],
+            "select count(*) from main_marts.mart_trial_similarity",
         ).fetchone()
         assert similarity_row is not None
         similarity_rows = similarity_row[0]

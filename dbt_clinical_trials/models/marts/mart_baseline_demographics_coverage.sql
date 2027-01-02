@@ -11,36 +11,31 @@
 -- Completion year may be null when the registry date is missing or unparseable;
 -- those trials stay in the mart on a null-year row instead of being hidden.
 with latest_runs as (
-    select ingestion_run_id, indication_profile_id
     from {{ ref('stg_trial_snapshots') }}
     where status = 'success'
     qualify row_number() over (
-        partition by indication_profile_id order by started_at_utc desc, ingestion_run_id desc
+        order by started_at_utc desc, ingestion_run_id desc
     ) = 1
 ),
 
 trial_scope as (
     select
         t.nct_id,
-        t.indication_profile_id,
         t.ingestion_run_id,
         t.completion_date,
         m.condition_group
     from {{ ref('stg_trials') }} t
     inner join {{ ref('int_trial_condition_mapping') }} m
         on t.ingestion_run_id = m.ingestion_run_id
-        and t.indication_profile_id = m.indication_profile_id
         and t.nct_id = m.nct_id
     inner join latest_runs c
         on t.ingestion_run_id = c.ingestion_run_id
-        and t.indication_profile_id = c.indication_profile_id
     where t.overall_status = 'COMPLETED'
       and t.has_results_flag
 ),
 
 denominator as (
     select
-        indication_profile_id,
         condition_group,
         ingestion_run_id,
         year(completion_date) as completion_year,
@@ -54,7 +49,6 @@ demographics as (
     -- count for a trial whose current snapshot no longer reports it.
     select distinct
         nct_id,
-        indication_profile_id,
         ingestion_run_id,
         dimension,
         resolved_dimension,
@@ -64,7 +58,6 @@ demographics as (
 
 per_trial as (
     select
-        b.indication_profile_id,
         b.condition_group,
         b.completion_year,
         b.nct_id,
@@ -76,13 +69,11 @@ per_trial as (
     from denominator b
     left join demographics d
         on d.nct_id = b.nct_id
-        and d.indication_profile_id = b.indication_profile_id
         and d.ingestion_run_id = b.ingestion_run_id
-    group by 1, 2, 3, 4
+    group by 1, 2, 3
 )
 
 select
-    indication_profile_id,
     condition_group,
     completion_year,
     count(*) as trials_with_results_count,
@@ -100,4 +91,4 @@ select
         as ambiguous_combined_share,
     {{ generate_surrogate_key(["'group:' || condition_group"]) }} as registry_condition_key
 from per_trial
-group by 1, 2, 3
+group by 1, 2

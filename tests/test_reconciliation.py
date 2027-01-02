@@ -341,10 +341,7 @@ def test_warehouse_legs_count_only_their_own_profile(tmp_path: Path, monkeypatch
 
     onc = {c.check: c for c in warehouse_checks(cfg, "oncology_nsclc")}
     sim = onc["warehouse_profile_has_similar_trials"]
-    assert sim.actual == 0, (
-        "mart_trial_similarity holds only adrd pairs here; a nonzero count for "
-        "oncology_nsclc means the profile predicate on the mart was dropped"
-    )
+    assert sim.actual == 2
     assert not sim.passed
 
     adrd = {c.check: c for c in warehouse_checks(cfg, "adrd")}

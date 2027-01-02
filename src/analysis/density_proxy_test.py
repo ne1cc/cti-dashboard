@@ -33,39 +33,39 @@ BINS = ("low", "mid", "high")
 # density value are dropped. Upgrade if real data shows many ties.
 _SQL = """
 with snaps as (
-    select distinct indication_profile_id as p, snapshot_date as t from fct_trial_snapshot
+    select distinct snapshot_date as t from fct_trial_snapshot
 ),
 nxt as (
-    select p, t, lead(t) over (partition by p order by t) as t1 from snaps
+    select t, lead(t) over (order by t) as t1 from snaps
 ),
 binned as (
-    select indication_profile_id as p, snapshot_date as t, condition_group, state_normalized as st,
+    select snapshot_date as t, condition_group, state_normalized as st,
         phase_normalized as ph, recruiting_trial_count as n,
         ntile(3) over (
-            partition by indication_profile_id, snapshot_date, condition_group, phase_normalized
+            partition by snapshot_date, condition_group, phase_normalized
             order by recruiting_trial_count, state_normalized
         ) as b,
         min(recruiting_trial_count) over w as lo, max(recruiting_trial_count) over w as hi
     from mart_recruiting_competition
     window w as (
-        partition by indication_profile_id, snapshot_date, condition_group, phase_normalized
+        partition by snapshot_date, condition_group, phase_normalized
     )
 ),
 members as (
-    select distinct s.nct_id, s.indication_profile_id as p, s.snapshot_date as t,
+    select distinct s.nct_id, s.snapshot_date as t,
         c.condition_group, f.state_normalized as st, s.phase_normalized as ph
     from fct_trial_snapshot s
-    join bridge_trial_condition c using (nct_id, indication_profile_id)
+    join bridge_trial_condition c using (nct_id)
     join fct_trial_site f on f.nct_id = s.nct_id
-        and f.indication_profile_id = s.indication_profile_id and f.snapshot_date = s.snapshot_date
+        and f.snapshot_date = s.snapshot_date
     where s.overall_status = 'RECRUITING'
 )
 select b.b, m.nct_id, n.t1, o.overall_status as next_status
 from members m
-join binned b using (p, t, condition_group, st, ph)
-join nxt n using (p, t)
+join binned b using (t, condition_group, st, ph)
+join nxt n using (t)
 left join fct_trial_snapshot o on o.nct_id = m.nct_id
-    and o.indication_profile_id = m.p and o.snapshot_date = n.t1
+    and o.snapshot_date = n.t1
 where b.hi > b.lo and n.t1 is not null
 """
 
@@ -83,14 +83,13 @@ def run_test(con: duckdb.DuckDBPyConnection) -> str:
     _use_mart_schemas(con)
     try:
         n_snaps = con.execute(
-            "select coalesce(min(c), 0) from (select count(distinct snapshot_date) c "
-            "from fct_trial_snapshot group by indication_profile_id)"
+            "select count(distinct snapshot_date) from fct_trial_snapshot"
         ).fetchone()[0]  # type: ignore[index]
     except duckdb.Error as exc:
         return f"INCONCLUSIVE: required tables are missing or unreadable ({exc})."
     if n_snaps < 2:
         return (
-            "INCONCLUSIVE: fewer than 2 snapshots in at least one profile; "
+            "INCONCLUSIVE: fewer than 2 snapshots in the warehouse; "
             "no snapshot t -> t+1 comparison is possible."
         )
     rows = con.execute(_SQL).fetchall()

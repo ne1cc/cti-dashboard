@@ -5,7 +5,6 @@
 -- rule, else text_fallback (Issue #52).
 select
     ingestion_run_id,
-    indication_profile_id,
     nct_id,
     condition_group,
     bool_or(dementia_relevance_flag) as dementia_relevance_flag,
@@ -17,4 +16,4 @@ select
     count(distinct condition_raw) as source_condition_count
 from {{ ref('stg_trial_conditions') }}
 where condition_normalized is not null
-group by 1, 2, 3, 4
+group by 1, 2, 3
