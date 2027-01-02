@@ -202,7 +202,9 @@ class _OrchestrateRegistry:
         raise AssertionError("orchestrate must use registry_wide()/refreshable(), not all()")
 
 
-def _patch_orchestrate(monkeypatch, registry, *, ingest=None, derive=None, profile_run=None):
+def _patch_orchestrate(
+    monkeypatch, registry, *, ingest=None, derive=None, profile_run=None, transform=None
+):
     """Wire the orchestrate collaborators; each defaults to a quiet success."""
     monkeypatch.setattr("src.cli.get_registry", lambda: registry)
     monkeypatch.setattr(
@@ -211,6 +213,9 @@ def _patch_orchestrate(monkeypatch, registry, *, ingest=None, derive=None, profi
     monkeypatch.setattr("src.transform.preset_runs.derive_preset_runs", derive or (lambda r, p: []))
     monkeypatch.setattr(
         "src.transform.preset_runs.registry_run_is_incremental", lambda profile, full: False
+    )
+    monkeypatch.setattr(
+        "src.transform.preset_runs.transform_registry_run", transform or (lambda r: [])
     )
     monkeypatch.setattr("src.quality.profiling.profile_run", profile_run or (lambda *a, **k: None))
 
@@ -395,6 +400,54 @@ def test_cli_main_orchestrate_profiles_each_run_with_that_profiles_config(monkey
     ]
     assert profiled[0]["config"] is registry.presets[0].config
     assert profiled[-1]["config"] is registry.presets[1].config
+
+
+def test_cli_main_orchestrate_transforms_the_registry_before_the_presets(monkeypatch):
+    calls: list[str] = []
+    registry = _OrchestrateRegistry("adrd")
+    _patch_orchestrate(
+        monkeypatch,
+        registry,
+        transform=lambda r: calls.append(r.profile_id) or ["reg1"],
+        derive=lambda r, p: calls.append(p.profile_id) or [],
+        profile_run=lambda run_id, config: calls.append(f"{run_id}:{config.profile_id}"),
+    )
+
+    assert main(["orchestrate"]) == 0
+    assert calls == ["full_catalog", "reg1:full_catalog", "adrd"]
+
+
+def test_cli_main_orchestrate_registry_transform_failure_still_derives_presets(monkeypatch):
+    derived: list[str] = []
+
+    def failing(registry_profile):
+        raise RuntimeError("disk full")
+
+    _patch_orchestrate(
+        monkeypatch,
+        _OrchestrateRegistry("adrd"),
+        transform=failing,
+        derive=lambda r, p: derived.append(p.profile_id) or [],
+    )
+
+    assert main(["orchestrate"]) == 1
+    assert derived == ["adrd"]
+
+
+def test_cli_main_orchestrate_refuses_a_partial_registry_run(monkeypatch):
+    """A page-capped pull used to exit 0 after building nothing."""
+    calls: list[str] = []
+    partial = SimpleNamespace(status="partial", error=None)
+    _patch_orchestrate(
+        monkeypatch,
+        _OrchestrateRegistry("adrd"),
+        ingest=lambda **kw: partial,
+        transform=lambda r: calls.append("transform") or [],
+        derive=lambda r, p: calls.append("derive") or [],
+    )
+
+    assert main(["orchestrate", "--max-pages", "1"]) == 1
+    assert calls == []
 
 
 def test_cli_has_no_local_profile_alias_table() -> None:

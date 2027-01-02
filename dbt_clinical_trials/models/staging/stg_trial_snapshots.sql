@@ -3,7 +3,8 @@
 select
     ingestion_run_id,
     query_hash,
-    condition,
+    -- Null for every registry-wide run; all-null columns read back as INTEGER.
+    cast(condition as varchar) as condition,
     mode,
     status,
     timezone('UTC', try_cast(started_at_utc as timestamptz)) as started_at_utc,

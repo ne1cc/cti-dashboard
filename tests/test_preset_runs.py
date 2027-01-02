@@ -5,6 +5,7 @@ filters) selects its studies locally and writes an ordinary per-profile run.
 """
 
 import dataclasses
+import shutil
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,7 @@ from src.transform.preset_runs import (
     pending_source_runs,
     preset_selector,
     registry_run_is_incremental,
+    transform_registry_run,
 )
 from src.transform.silver_stats import load_transform_stats
 from src.utils.dates import utc_now
@@ -239,8 +241,34 @@ def test_registry_run_is_incremental_only_after_a_success(registry_profile):
     write_registry_run(registry_profile, "bad", [], status="failed")
     assert registry_run_is_incremental(registry_profile, full_refresh=False) is False
     write_registry_run(registry_profile, "ok", [mesh_study("NCT00000001")])
+    transform_registry_run(registry_profile)
     assert registry_run_is_incremental(registry_profile, full_refresh=False) is True
     assert registry_run_is_incremental(registry_profile, full_refresh=True) is False
+
+
+def test_the_next_registry_pull_is_full_until_the_newest_run_has_its_silver(registry_profile):
+    write_registry_run(registry_profile, "r1", [mesh_study("NCT00000001")])
+    assert not registry_run_is_incremental(registry_profile, full_refresh=False)
+    assert transform_registry_run(registry_profile) == ["r1"]
+    assert registry_run_is_incremental(registry_profile, full_refresh=False)
+
+    # An older complete run is not enough: the next increment would start after r2.
+    write_registry_run(registry_profile, "r2", [mesh_study("NCT00000001")], minutes=5)
+    assert not registry_run_is_incremental(registry_profile, full_refresh=False)
+
+
+def test_registry_transform_builds_only_the_newest_run(registry_profile):
+    """An upgraded volume holds older runs with neither silver nor pages; they
+    must not fail the refresh, and a finished run is not rebuilt."""
+    assert transform_registry_run(registry_profile) == []
+    write_registry_run(registry_profile, "old", [mesh_study("NCT00000001")])
+    shutil.rmtree(registry_profile.config.paths.bronze_api_responses / "run_id=old")
+    write_registry_run(registry_profile, "new", [mesh_study("NCT00000002")], minutes=5)
+
+    assert transform_registry_run(registry_profile) == ["new"]
+    silver = registry_profile.config.paths.silver / "registry_trials"
+    assert [p.name for p in silver.iterdir()] == ["run_id=new.parquet"]
+    assert transform_registry_run(registry_profile) == []
 
 
 def test_one_registry_run_yields_both_adrd_and_nsclc_presets(tmp_path: Path, registry_profile):
@@ -438,11 +466,17 @@ def test_a_registry_run_without_mesh_terms_is_not_derived_from(tmp_path: Path, r
 
 
 def test_the_next_registry_pull_is_full_when_the_newest_run_lacks_mesh_terms(registry_profile):
-    write_registry_run(registry_profile, "pre_full", [], params=NO_MESH_FIELDS)
+    write_registry_run(
+        registry_profile, "pre_full", [mesh_study("NCT00000001")], params=NO_MESH_FIELDS
+    )
+    transform_registry_run(registry_profile)
     assert not registry_run_is_incremental(registry_profile, full_refresh=False)
 
     mesh_fields = {"fields": "hasResults|derivedSection.conditionBrowseModule"}
-    write_registry_run(registry_profile, "new_full", [], params=mesh_fields, minutes=5)
+    write_registry_run(
+        registry_profile, "new_full", [mesh_study("NCT00000001")], params=mesh_fields, minutes=5
+    )
+    transform_registry_run(registry_profile)
     assert registry_run_is_incremental(registry_profile, full_refresh=False)
 
 

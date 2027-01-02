@@ -115,9 +115,9 @@ def _prunable_run_ids(run_ids: Iterable[str], *, profile_id: str) -> list[str]:
 def _runs_derived_by_every_preset(registry: ProfileRegistry) -> set[str]:
     """Registry-wide run ids that every refreshable preset has derived silver from.
 
-    A registry run has no silver of its own (a preset's derived run gets a new run
-    id), so this is the registry profile's stand-in for "silver exists": once
-    every preset derived from a run, its raw pages are no longer needed.
+    A registry run's own silver does not release its pages: a preset's derived run
+    gets a new run id and still reads them. They are no longer needed once every
+    preset derived from the run.
     """
     derived = [
         {
@@ -187,11 +187,11 @@ def prune_profile(
         for p in paths.silver.glob("*/run_id=*.parquet")
     }
 
-    # The registry-wide profile never writes silver; a run counts as having it
-    # once every preset derived from it. Without `registry` the guard keeps the
-    # pages (safe direction).
-    if registry is not None and profile.profile_id == REGISTRY_PROFILE_ID:
-        silver_runs |= _runs_derived_by_every_preset(registry)
+    # The registry-wide run's own silver is not enough: a preset that has not
+    # derived from the run yet still needs its pages. Without `registry` the guard
+    # keeps them (safe direction).
+    if profile.profile_id == REGISTRY_PROFILE_ID:
+        silver_runs = _runs_derived_by_every_preset(registry) if registry else set()
 
     snapshot_victims = set(runs_to_prune(success_ids, cfg.snapshot_runs_to_keep))
     bronze_victims = set(runs_to_prune(success_ids, cfg.bronze_runs_to_keep))

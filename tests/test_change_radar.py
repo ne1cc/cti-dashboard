@@ -6,7 +6,7 @@ import pytest
 
 from src.utils.retention import RetentionConfig, prune_profile
 from tests.conftest import CHANGE_RADAR_RUN_IDS as RUNS
-from tests.fixture_warehouse import build_dbt_fixture, build_fixture_warehouse
+from tests.fixture_warehouse import build_dbt_fixture, build_fixture_warehouse, prepare_fixture_root
 from tests.test_dbt_fixture_build import _rows
 
 EVENTS = "main_marts.mart_trial_change_events"
@@ -334,3 +334,37 @@ def test_registry_change_radar_matches_legacy_multi_run_events(
     )
     assert len(legacy_rows) == 5
     assert registry_rows == legacy_rows
+
+
+def test_registry_changes_survive_a_run_without_silver(tmp_path: Path) -> None:
+    """r2 was ingested but never transformed: r1 is compared with r3, not with r2.
+
+    The runs carry `condition=None`, as real registry-wide runs do, so the build
+    also proves the all-null column keeps its type.
+    """
+    from dataclasses import replace
+    from datetime import timedelta
+
+    from tests.fixture_warehouse import base_adrd_run
+
+    first = replace(base_adrd_run(), profile="full_catalog", condition=None)
+    runs = [
+        replace(
+            first,
+            run_id=f"2026090{1 + index}T100000Z_gap{index}",
+            started_at=first.started_at + timedelta(days=index),
+            status_overrides=statuses,
+        )
+        for index, statuses in enumerate([{}, {}, {"NCT00000001": "TERMINATED"}])
+    ]
+    root = tmp_path / "registry_gap"
+    prepare_fixture_root(root, runs=runs)
+    for path in (root / "data/silver").rglob(f"*{runs[1].run_id}*"):
+        path.unlink()
+    build_dbt_fixture(root)
+
+    assert _rows(
+        root,
+        "select nct_id, after_value, before_ingestion_run_id, after_ingestion_run_id "
+        f"from {REG_EVENTS}",
+    ) == [("NCT00000001", "TERMINATED", runs[0].run_id, runs[2].run_id)]

@@ -624,8 +624,8 @@ class _PresetRegistry(_FakeRegistry):
         return list(self._presets)
 
 
-def _registry_with_derivations(tmp_path, monkeypatch, derived_from: list[str]):
-    """Three registry runs (no silver of their own) and an adrd preset that derived
+def _registry_with_derivations(tmp_path, monkeypatch, derived_from: list[int], *, silver=False):
+    """Three registry runs (own silver only with `silver`) and an adrd preset that derived
     from `derived_from`; returns (registry, registry-wide profile)."""
     from src.profiles import load_profile
 
@@ -635,7 +635,7 @@ def _registry_with_derivations(tmp_path, monkeypatch, derived_from: list[str]):
     catalog = load_profile(FULL_CATALOG_PROFILE_YAML)
     registry_ids = [f"2026090{i}T000000Z_reg{i:08d}" for i in range(1, 4)]
     for run_id in registry_ids:
-        _mk_run(catalog.config, run_id, with_silver=False)
+        _mk_run(catalog.config, run_id, with_silver=silver)
     for n, source in enumerate(derived_from):
         derived_id = f"2026091{n}T000000Z_pre{n:08d}"
         _mk_run(adrd.config, derived_id)
@@ -649,8 +649,8 @@ def _registry_with_derivations(tmp_path, monkeypatch, derived_from: list[str]):
 
 
 def test_registry_pages_are_pruned_once_every_preset_derived_from_them(tmp_path, monkeypatch):
-    """A registry run has no silver of its own, so the silver-absent guard alone
-    kept its ~5 GB of pages for the snapshot depth (3 runs) instead of 1."""
+    """Without this the silver-absent guard kept a registry run's ~5 GB of pages
+    for the snapshot depth (3 runs) instead of 1."""
     registry, catalog = _registry_with_derivations(tmp_path, monkeypatch, derived_from=[0, 1, 2])
 
     prune_all(registry)
@@ -660,9 +660,13 @@ def test_registry_pages_are_pruned_once_every_preset_derived_from_them(tmp_path,
     assert len(list(catalog.config.paths.bronze_manifests.glob("manifest_*.json"))) == 3
 
 
-def test_registry_pages_stay_until_every_preset_derived_from_them(tmp_path, monkeypatch):
-    """Run 2 was never derived: pruning its pages would make it unrecoverable."""
-    registry, catalog = _registry_with_derivations(tmp_path, monkeypatch, derived_from=[0])
+@pytest.mark.parametrize("silver", [False, True])
+def test_registry_pages_stay_until_every_preset_derived_from_them(tmp_path, monkeypatch, silver):
+    """Run 2 was never derived: pruning its pages would make it unrecoverable, and
+    the registry's own silver does not change that."""
+    registry, catalog = _registry_with_derivations(
+        tmp_path, monkeypatch, derived_from=[0], silver=silver
+    )
 
     prune_all(registry)
 

@@ -502,7 +502,8 @@ IP: the container's run `20260905T191901Z_77632421` reported
 - **The scheduled refresh covers the configured refreshable indications, and
   the dashboard serves one at a time.** `make pipeline` runs `orchestrate`,
   which pulls the registry-wide run once (incrementally after the first
-  success) and derives each indication from it as a preset;
+  success), builds the canonical registry silver from it, and derives each
+  indication from it as a preset;
   `CTI_REFRESHABLE_PROFILES` limits the presets derived, not the pull. No full
   snapshot is ever scheduled: force one with `make pipeline
   ORCHESTRATE_FLAGS=--full-refresh` (or `make orchestrate-full-refresh`), e.g. after
@@ -515,11 +516,20 @@ IP: the container's run `20260905T191901Z_77632421` reported
   preset derived it is not skipped: that preset's next derivation fails and asks
   for `--full-refresh`. Registry runs written before presets existed lack MeSH
   terms: the first pull after the upgrade is forced to be a full one, and no preset
-  is derived from such a run (it fails the same way). The former Fly
+  is derived from such a run (it fails the same way). The pull is also a full one
+  when the newest registry run has no complete registry silver: the first refresh
+  after this step was added, or the one after a failed registry transform. That
+  failure exits 1 but the presets still derive, and the run stays out of change
+  history. Until `prune-data` drops that run (three snapshots), the registry
+  reconciliation reports its missing silver and `--record-success` records no
+  registry capture; both only warn. Do not transform such a run by hand once a newer run is in the
+  warehouse: change events are append-only, so its events would overlap the ones
+  already recorded across the gap. `orchestrate --max-pages` exits 1 when the cap
+  cuts the pull short. The former Fly
   deployment ran two profiles, `adrd` and `oncology_nsclc` (2026-09-07,
-  commit `78c2050`). `full_catalog` stays opt-in —
-  `ingest_only: true` at `config/profiles/full_catalog.yml:21` — so its
-  registry-wide pages never reach silver by accident. The dashboard does not
+  commit `78c2050`). Time, memory and disk for the registry transform and the
+  registry-wide marts have not been measured on the production host; measure a
+  full refresh before deploying it. The dashboard does not
   blend the two: `dashboard/app.py` renders a preset selector and every read
   in `dashboard/components/data.py` takes the selected preset and filters on its
   owning profile and `registry_condition_key`s (`src/presets.py`), so trials from both presets in
