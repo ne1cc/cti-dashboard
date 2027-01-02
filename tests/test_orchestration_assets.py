@@ -1,6 +1,7 @@
 import duckdb
 import pandas as pd
-from dagster import materialize
+import pytest
+from dagster import RetryPolicy, materialize
 
 from src.ingest.snapshot_manifest import IngestionManifest, write_manifest
 from src.orchestration.assets.bronze import IngestParams, ctg_raw_pages
@@ -8,6 +9,12 @@ from src.orchestration.assets.silver import silver_entities
 from src.orchestration.checks import bronze_silver_reconciliation, manifest_integrity
 from src.utils.dates import utc_now
 from tests.conftest import check_evaluation, materialize_with_checks
+
+
+@pytest.fixture
+def no_retry_wait(monkeypatch) -> None:
+    """Keep the bronze asset's real attempts but skip its 30 s + 90 s backoff."""
+    monkeypatch.setattr(RetryPolicy, "calculate_delay", lambda self, attempt_num: 0)
 
 
 def _refreshable_profile_ids() -> list[str]:
@@ -74,7 +81,7 @@ def test_bronze_asset_emits_one_materialization_for_the_whole_fan_out(
     assert materializations[0].node_name == "ctg_raw_pages"
 
 
-def test_bronze_asset_raises_on_failed_run(project_root_tmp, monkeypatch) -> None:
+def test_bronze_asset_raises_on_failed_run(project_root_tmp, monkeypatch, no_retry_wait) -> None:
     """A failed registry pull fails the asset and names the registry profile and
     the manifest's own error, so it is not mistaken for an unrelated op crash.
     It is a single run: one attempt per retry, never one per preset."""
@@ -103,10 +110,10 @@ def test_bronze_asset_raises_on_failed_run(project_root_tmp, monkeypatch) -> Non
         error = error.cause
     assert error.cls_name == "RuntimeError"
     assert "Ingestion for full_catalog ended failed: HTTP 500 on page 2" in error.message
-    assert set(seen) == {"full_catalog"}
+    assert seen == ["full_catalog"] * 3, "one first attempt plus max_retries=2"
 
 
-def test_bronze_asset_refuses_a_partial_run(project_root_tmp, monkeypatch) -> None:
+def test_bronze_asset_refuses_a_partial_run(project_root_tmp, monkeypatch, no_retry_wait) -> None:
     """A run stopped by max_pages is `partial`: presets derived from it would
     silently shrink, so the asset must fail rather than report success."""
     partial = _success_manifest().model_copy(update={"status": "partial"})
